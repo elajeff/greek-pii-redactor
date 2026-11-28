@@ -5,7 +5,7 @@ are machine-generated from Wikipedia.
 
 Output is one JSON object per line: {"text": ..., "spans": [[start, end, "PERSON"], ...]}
 with character offsets, end exclusive. Tokens are joined with single spaces.
-WikiANN test sentences that also occur in its train or validation split are dropped.
+Exact sentence matches are kept in the earliest split: train, then validation, then test.
 """
 
 import argparse
@@ -16,14 +16,10 @@ from urllib.request import urlopen
 
 import pyarrow.parquet as pq
 
-HF_RESOLVE = "https://huggingface.co/datasets/{repo}/resolve/main/{path}"
+WIKIANN_REVISION = "f0a3be6dc5564c0cc4150bb660144800a1f539d4"
+WIKIANN_URL = f"https://huggingface.co/datasets/unimelb-nlp/wikiann/resolve/{WIKIANN_REVISION}"
 SPLITS = ("train", "validation", "test")
 WIKIANN_PERSON_BEGIN, WIKIANN_PERSON_INSIDE = 1, 2  # B-PER, I-PER in the dataset's tag list
-
-
-def download(repo: str, path: str) -> bytes:
-    with urlopen(HF_RESOLVE.format(repo=repo, path=path)) as response:
-        return response.read()
 
 
 def to_record(tokens: list[str], person_marks: list[str]) -> dict:
@@ -45,8 +41,8 @@ def to_record(tokens: list[str], person_marks: list[str]) -> dict:
 
 
 def wikiann_records(split: str) -> list[dict]:
-    parquet = download("unimelb-nlp/wikiann", f"el/{split}-00000-of-00001.parquet")
-    table = pq.read_table(io.BytesIO(parquet))
+    with urlopen(f"{WIKIANN_URL}/el/{split}-00000-of-00001.parquet") as response:
+        table = pq.read_table(io.BytesIO(response.read()))
     records = []
     for row in table.to_pylist():
         marks = [
@@ -69,12 +65,12 @@ def main() -> None:
     args = parser.parse_args()
     args.out_dir.mkdir(parents=True, exist_ok=True)
     wikiann = {split: wikiann_records(split) for split in SPLITS}
-    # WikiANN repeats sentences across its splits; a test sentence the model trained on would
-    # inflate its score.
-    seen = {record["text"] for split in ("train", "validation") for record in wikiann[split]}
-    wikiann["test"] = [record for record in wikiann["test"] if record["text"] not in seen]
-    for split in SPLITS:
-        write_jsonl(args.out_dir / f"wikiann_el_{split}.jsonl", wikiann[split])
+    seen: set[str] = set()
+    for split, records in wikiann.items():
+        kept = [record for record in records if record["text"] not in seen]
+        seen.update(record["text"] for record in kept)
+        write_jsonl(args.out_dir / f"wikiann_el_{split}.jsonl", kept)
+        print(f"{split}: kept {len(kept)} of {len(records)} records")
 
 
 if __name__ == "__main__":

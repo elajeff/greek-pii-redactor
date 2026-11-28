@@ -11,12 +11,12 @@ It needs a CUDA GPU. The default PyPI torch wheel on Windows is CPU-only, so ins
 .\.venv\Scripts\python.exe -m pip install -e ".[tagger,eval]"
 .\.venv\Scripts\python.exe eval/download_ner.py
 .\.venv\Scripts\python.exe eval/make_synthetic.py --seed 11 --split train --count 2000 --out data/synthetic_train.jsonl
-.\.venv\Scripts\python.exe train/train_tagger.py --out C:\Users\you\weights\xlmr-person
+.\.venv\Scripts\python.exe train/train_tagger.py --seed 1 --out C:\Users\you\weights\xlmr-person
 ```
 
 For example, `.\.venv\Scripts\python.exe train/train_tagger.py --out C:\Users\you\weights\wikiann-only --without-synthetic --train-fraction 0.5 --seed 1` trains on half of WikiANN with seed 1.
 
-The weights stay outside the repo. The seed 1 tagger behind the numbers in this repo is on Hugging Face as [elajeff/greek-pii-redactor-ner](https://huggingface.co/elajeff/greek-pii-redactor-ner), so training is only needed to change the data or the seed. Pass the folder to `--model-dir` of the eval scripts, the CLI and the proxy.
+The weights stay outside the repo. For the model behind the scores in this repo, download the [published tagger](https://huggingface.co/elajeff/greek-pii-redactor-ner) and pass its folder to `--model-dir` of the eval scripts, the CLI and the proxy. The training command above uses seed 1 with the current splits.
 
 ## What the synthetic sentences add
 
@@ -33,4 +33,4 @@ The synthetic sentences don't change the WikiANN score and teach the tagger lowe
 
 `eval/tagger_errors.py` also prints the errors split into wrong boundary, missed and extra, with examples, and recall on names seen and not seen in training. `eval/label_flags.py` lists WikiANN labels a trained tagger disagrees with, for checking by hand.
 
-`download_ner.py` drops WikiANN test sentences that also appear in its train or validation split. Many person names still appear in both, which is how WikiANN is built, so the WikiANN score is for names the model has partly seen.
+`download_ner.py` keeps exact sentence matches in the earliest split. See [Evaluation](evaluation.md#wikiann-el) for how the published model's validation data differs.

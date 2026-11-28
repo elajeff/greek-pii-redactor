@@ -45,7 +45,14 @@ The script prints the same table for the 485 English sentences. Presidio runs th
 | --- | --- | --- | --- |
 | finds none | 0.639 / 0.649 | 0.647 / 0.628 | 0.909 / 0.932 |
 
-`download_ner.py` drops WikiANN test sentences that also appear in its train or validation split. Many person names still appear in both, which is how WikiANN is built, so the WikiANN score is for names the tagger has partly seen.
+The published model picked its best epoch using a validation file with 2,574 of 10,000 sentences also present in training. The benchmark test file excluded exact matches with either split. Names can still recur in different sentences.
+
+`download_ner.py` now removes training sentences from validation as well. This changes the validation data for future training. To repeat the table with the published model, use the test command above. The WikiANN and synthetic test JSONL files used here have these SHA-256 checksums:
+
+| File | SHA-256 |
+| --- | --- |
+| `wikiann_el_test.jsonl` | `59bfe4cc5dd7d5d425eb23c4222c408b9d3e63c636c4290520e4d66a73e9648f` |
+| `synthetic_test.jsonl` | `13a29c4380c0cc4ce0c5b4868976827db645e6bbd87999f8086accd3489e0737` |
 
 ## Speed
 
