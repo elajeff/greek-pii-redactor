@@ -32,7 +32,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, Response
 
 from greek_pii_redactor.names import Names
-from greek_pii_redactor.redact import Placeholders, redact, restore
+from greek_pii_redactor.redact import Placeholders, Redactor, restore
 from greek_pii_redactor.rules import Span
 
 # Local models can take a while to answer; this only stops a hung upstream from holding a request.
@@ -125,13 +125,12 @@ def redact_request(
     The texts of one request share one set of placeholders, so a person named in the first
     message and the third is one placeholder.
     """
-    placeholders: Placeholders = {}
+    redactor = Redactor(detect_names)
 
     def redact_text(text: object) -> str:
         if not isinstance(text, str):
             raise ValueError("text must be a string")
-        redacted, _ = redact(text, detect_names, placeholders)
-        return redacted
+        return redactor.redact(text)
 
     check_fields(body)
     stop = body.get("stop")
@@ -144,7 +143,7 @@ def redact_request(
     if not isinstance(messages, list) or not all(isinstance(m, dict) for m in messages):
         raise ValueError("messages must be a list of objects")
     body["messages"] = [redact_message(message, redact_text) for message in messages]
-    return placeholders
+    return redactor.placeholders
 
 
 def create_app(
