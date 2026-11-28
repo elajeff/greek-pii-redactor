@@ -191,6 +191,72 @@ def names_outside_ids(text: str, names: list[Span], ids: list[Span]) -> list[Spa
     return uncovered
 
 
+class Redactor:
+    """Keep one set of placeholders for all text in a request."""
+
+    def __init__(
+        self,
+        detect_names: Callable[[str], list[Span]] | None,
+        placeholders: Placeholders | None = None,
+    ) -> None:
+        self._detect_names = detect_names
+        self.placeholders = {} if placeholders is None else placeholders
+        # IDs are looked up by key, so thousands of them aren't each compared to all the others. A
+        # name has no lookup key because same_person compares stems.
+        self._people: list[str] = []
+        self._ids_by_key: dict[tuple[str, str], str] = {}
+        self._counts = dict.fromkeys(KINDS, 0)
+        for known, forms in self.placeholders.items():
+            kind = known[1 : known.index("_")]
+            self._counts[kind] += 1
+            if kind == "PERSON":
+                self._people.append(known)
+            else:
+                self._ids_by_key[kind, id_key(kind, forms[0]["text"])] = known
+
+    def redact(self, text: str) -> str:
+        if PLACEHOLDER_PATTERN.search(text):
+            raise ValueError("text already contains a placeholder such as [PERSON_1]")
+        ids = find_ids(text)
+        detected = self._detect_names(text) if self._detect_names else []
+        # Merge overlapping name spans before trimming so neither detection can expose a fragment.
+        names = names_outside_ids(text, merge_names(detected), ids)
+
+        pieces: list[str] = []
+        position = 0
+        for span in sorted(ids + names):
+            surface = text[span.start : span.end]
+            if span.kind == "PERSON":
+                placeholder = next(
+                    (
+                        known
+                        for known in self._people
+                        if same_person(self.placeholders[known][0]["text"], surface)
+                    ),
+                    None,
+                )
+            else:
+                key = (span.kind, id_key(span.kind, surface))
+                placeholder = self._ids_by_key.get(key)
+            if placeholder is None:
+                self._counts[span.kind] += 1
+                placeholder = f"[{span.kind}_{self._counts[span.kind]}]"
+                self.placeholders[placeholder] = []
+                if span.kind == "PERSON":
+                    self._people.append(placeholder)
+                else:
+                    self._ids_by_key[key] = placeholder
+            form = {"text": surface}
+            if span.kind == "PERSON":
+                form["article"] = word_before(text, span.start)
+            if form not in self.placeholders[placeholder]:
+                self.placeholders[placeholder].append(form)
+            pieces += [text[position : span.start], placeholder]
+            position = span.end
+        pieces.append(text[position:])
+        return "".join(pieces)
+
+
 def redact(
     text: str,
     detect_names: Callable[[str], list[Span]] | None = None,
@@ -201,56 +267,8 @@ def redact(
     Pass the placeholders of an earlier call to share them: the same value gets the same
     placeholder and new ones continue the numbering. They are extended in place and returned.
     """
-    if PLACEHOLDER_PATTERN.search(text):
-        raise ValueError("text already contains a placeholder such as [PERSON_1]")
-    ids = find_ids(text)
-    detected = detect_names(text) if detect_names else []
-    # Merge overlapping name spans before trimming so neither detection can expose a fragment.
-    names = names_outside_ids(text, merge_names(detected), ids)
-
-    if placeholders is None:
-        placeholders = {}
-    # IDs are looked up by key, so thousands of them aren't each compared to all the others. A
-    # name has no key, because same_person compares stems, so names are still compared one by one.
-    people: list[str] = []
-    ids_by_key: dict[tuple[str, str], str] = {}
-    counts = dict.fromkeys(KINDS, 0)
-    for known, forms in placeholders.items():
-        kind = known[1 : known.index("_")]
-        counts[kind] += 1
-        if kind == "PERSON":
-            people.append(known)
-        else:
-            ids_by_key[kind, id_key(kind, forms[0]["text"])] = known
-    pieces: list[str] = []
-    position = 0
-    for span in sorted(ids + names):
-        surface = text[span.start : span.end]
-        if span.kind == "PERSON":
-            placeholder = next(
-                (known for known in people if same_person(placeholders[known][0]["text"], surface)),
-                None,
-            )
-        else:
-            key = (span.kind, id_key(span.kind, surface))
-            placeholder = ids_by_key.get(key)
-        if placeholder is None:
-            counts[span.kind] += 1
-            placeholder = f"[{span.kind}_{counts[span.kind]}]"
-            placeholders[placeholder] = []
-            if span.kind == "PERSON":
-                people.append(placeholder)
-            else:
-                ids_by_key[key] = placeholder
-        form = {"text": surface}
-        if span.kind == "PERSON":
-            form["article"] = word_before(text, span.start)
-        if form not in placeholders[placeholder]:
-            placeholders[placeholder].append(form)
-        pieces += [text[position : span.start], placeholder]
-        position = span.end
-    pieces.append(text[position:])
-    return "".join(pieces), placeholders
+    redactor = Redactor(detect_names, placeholders)
+    return redactor.redact(text), redactor.placeholders
 
 
 def accent_readings(name: str, guess_accents: bool) -> list[str]:
