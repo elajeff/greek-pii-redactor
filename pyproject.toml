@@ -4,7 +4,7 @@ version = "0.1.2"
 description = "Redacts personal data from Greek and English text before an LLM call and restores it in the reply"
 readme = "README.md"
 license = "MIT"
-requires-python = ">=3.13"
+requires-python = ">=3.11"
 dependencies = ["Faker==40.54.0"]
 
 [project.optional-dependencies]

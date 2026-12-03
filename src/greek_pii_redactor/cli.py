@@ -15,7 +15,9 @@ NAMES_NOT_REDACTED = "Names are not redacted: pass --model-dir to redact them."
 
 def read_text(path: Path) -> str:
     try:
-        return path.read_text(encoding="utf-8", newline="")
+        # Path.read_text only takes newline from Python 3.13; open() keeps the line endings on 3.11.
+        with path.open(encoding="utf-8", newline="") as file:
+            return file.read()
     except OSError as error:
         raise SystemExit(f"Cannot read {path}: {error.strerror}") from error
     except UnicodeDecodeError as error:
