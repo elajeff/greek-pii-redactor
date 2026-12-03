@@ -28,7 +28,7 @@ The synthetic column flatters it: I trained on sentences from the same generator
 
 ## Running it
 
-Python 3.13 (64-bit), from the repository root in PowerShell, with [Ollama](https://ollama.com) as the upstream:
+Python 3.11 or newer (64-bit), from the repository root in PowerShell, with [Ollama](https://ollama.com) as the upstream:
 
 ```powershell
 py -3.13 -m venv .venv
