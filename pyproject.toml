@@ -1,22 +1,44 @@
 [project]
 name = "greek-pii-redactor"
-version = "0.1.2"
+version = "0.2.0"
 description = "Redacts personal data from Greek and English text before an LLM call and restores it in the reply"
 readme = "README.md"
 license = "MIT"
-requires-python = ">=3.13"
-dependencies = ["Faker==40.54.0"]
+requires-python = ">=3.11"
+keywords = ["pii", "redaction", "greek", "llm", "privacy", "ner", "anonymization"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Natural Language :: Greek",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Security",
+    "Topic :: Text Processing :: Linguistic",
+]
+# Library users share an environment with other packages, so runtime dependencies are ranges.
+# The Faker name lists drive the inflection rules; a new major version can change them.
+dependencies = ["Faker>=40,<41"]
+
+[project.urls]
+Homepage = "https://github.com/elajeff/greek-pii-redactor"
+Issues = "https://github.com/elajeff/greek-pii-redactor/issues"
+Model = "https://huggingface.co/elajeff/greek-pii-redactor-ner"
 
 [project.optional-dependencies]
-dev = ["pytest==9.2.0", "ruff==0.17.6", "greek-pii-redactor[serve,names]"]
+# Development and evaluation tools stay pinned so results reproduce.
+dev = ["pytest==9.2.0", "ruff==0.17.6", "build==1.3.0", "twine==6.2.0", "greek-pii-redactor[serve,names]"]
 eval = [
     "presidio-analyzer==2.2.366",
     "pyarrow==26.0.1",
     "spacy==3.8.18",
 ]
-tagger = ["torch==2.15.0", "transformers==5.23.0"]
-names = ["scikit-learn==1.9.1"]
-serve = ["fastapi==0.165.0", "httpx==0.28.1", "uvicorn==0.54.0"]
+tagger = ["torch>=2.6", "transformers>=5,<6"]
+# models.joblib is a scikit-learn pickle, which only loads reliably on the version that wrote it.
+names = ["scikit-learn>=1.9.1,<1.10"]
+serve = ["fastapi>=0.115,<1", "httpx>=0.27,<1", "uvicorn>=0.30"]
 
 [project.scripts]
 greek-pii-redactor = "greek_pii_redactor.cli:main"
