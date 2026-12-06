@@ -63,7 +63,7 @@ def training_records(
 
 
 def fixed_sample(records: list[dict]) -> list[dict]:
-    """SAMPLE_SIZE records drawn with SAMPLE_SEED, so every script scores the same WikiANN test
+    """SAMPLE_SIZE records drawn with SAMPLE_SEED, so every script scores the same test
     sentences."""
     return random.Random(SAMPLE_SEED).sample(records, SAMPLE_SIZE)
 

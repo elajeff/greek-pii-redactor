@@ -1,4 +1,4 @@
-"""Downloads the Greek WikiANN and elNER NER datasets and keeps only the PERSON spans.
+"""Downloads the Greek WikiANN and elNER datasets and keeps only the PERSON spans.
 
 Licences:
 - unimelb-nlp/wikiann on Hugging Face: "unknown", as stated on its page. The labels are
@@ -70,9 +70,9 @@ def elner_records() -> dict[str, list[dict]]:
     records = {}
     with tarfile.open(fileobj=io.BytesIO(archive_bytes)) as archive:
         for split, name in ELNER_FILES.items():
-            lines = archive.extractfile(f"IOB2/{name}_elNER4.iob2").read().decode("utf-8")
+            iob2_text = archive.extractfile(f"IOB2/{name}_elNER4.iob2").read().decode("utf-8")
             records[split] = []
-            for sentence in lines.strip().split("\n\n"):
+            for sentence in iob2_text.strip().split("\n\n"):
                 rows = [line.split(" ") for line in sentence.splitlines()]
                 marks = [tag[0] if tag.endswith("-PERSON") else "O" for _, tag in rows]
                 records[split].append(to_record([token for token, _ in rows], marks))
