@@ -37,6 +37,7 @@ from presidio_analyzer import AnalyzerEngine, RecognizerRegistry
 from presidio_analyzer.nlp_engine import NlpEngineProvider
 from presidio_analyzer.predefined_recognizers import PhoneRecognizer
 from records import (
+    ELNER_TEST,
     MODEL_DIR_HELP,
     SAMPLE_SEED,
     SAMPLE_SIZE,
@@ -69,7 +70,7 @@ PRESIDIO_KINDS = {
 }
 
 # (file name, command that creates it), kinds scored
-DATASETS = [(SYNTHETIC_TEST, ALL_KINDS), (WIKIANN_TEST, ("PERSON",))]
+DATASETS = [(SYNTHETIC_TEST, ALL_KINDS), (WIKIANN_TEST, ("PERSON",)), (ELNER_TEST, ("PERSON",))]
 
 NAME_INSTRUCTION = (
     "List every person's name that appears in the user's text, copied exactly as it is written "

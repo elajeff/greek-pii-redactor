@@ -20,6 +20,7 @@ DOWNLOAD_NER = "python eval/download_ner.py"
 WIKIANN_TRAIN = ("wikiann_el_train.jsonl", DOWNLOAD_NER)
 WIKIANN_VALIDATION = ("wikiann_el_validation.jsonl", DOWNLOAD_NER)
 WIKIANN_TEST = ("wikiann_el_test.jsonl", DOWNLOAD_NER)
+ELNER_TEST = ("elner_test.jsonl", DOWNLOAD_NER)
 SYNTHETIC_TRAIN = (
     "synthetic_train.jsonl",
     "python eval/make_synthetic.py --seed 11 --split train --count 2000",
