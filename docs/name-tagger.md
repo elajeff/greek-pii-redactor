@@ -1,6 +1,6 @@
 # Name tagger
 
-`train/train_tagger.py` fine-tunes [FacebookAI/xlm-roberta-base](https://huggingface.co/FacebookAI/xlm-roberta-base) (MIT) to tag person names. It trains on the WikiANN `el` train split plus 2000 synthetic sentences and keeps the epoch with the best F1 on the WikiANN validation split, stopping after 2 epochs without a gain (15 at most). `--seed`, `--without-synthetic` and `--train-fraction` change the seed, drop the synthetic sentences and train on a seeded share of the records; each epoch's numbers go to `epochs.json` in the output folder.
+`train/train_tagger.py` fine-tunes [FacebookAI/xlm-roberta-base](https://huggingface.co/FacebookAI/xlm-roberta-base) (MIT) to tag person names. It trains on the WikiANN `el` train split, the elNER train split (Greek news) and 2000 synthetic sentences, and keeps the epoch with the best F1 on the WikiANN validation split, stopping after 2 epochs without a gain (15 at most). `--seed`, `--without-elner`, `--without-synthetic` and `--train-fraction` change the seed, drop the elNER or the synthetic sentences and train on a seeded share of the records; each epoch's numbers go to `epochs.json` in the output folder.
 
 ## Training
 
@@ -14,13 +14,13 @@ It needs a CUDA GPU. The default PyPI torch wheel on Windows is CPU-only, so ins
 .\.venv\Scripts\python.exe train/train_tagger.py --seed 1 --out C:\Users\you\weights\xlmr-person
 ```
 
-For example, `.\.venv\Scripts\python.exe train/train_tagger.py --out C:\Users\you\weights\wikiann-only --without-synthetic --train-fraction 0.5 --seed 1` trains on half of WikiANN with seed 1.
+For example, `.\.venv\Scripts\python.exe train/train_tagger.py --out C:\Users\you\weights\wikiann-only --without-elner --without-synthetic --train-fraction 0.5 --seed 1` trains on half of WikiANN with seed 1.
 
 The weights stay outside the repo. For the model behind the scores in this repo, download the [published tagger](https://huggingface.co/elajeff/greek-pii-redactor-ner) and pass its folder to `--model-dir` of the eval scripts, the CLI and the proxy. The training command above uses seed 1 with the current splits.
 
 ## What the synthetic sentences add
 
-`python eval/tagger_errors.py --model-dir <seed 1> <seed 2> <seed 3>`, once for taggers trained with `train/train_tagger.py --seed N` and once for `--without-synthetic --seed N`. Mean over the three seeds, standard deviation in brackets. The probes edit the Greek names in the synthetic test file: lowercase the name, keep only the surname of a two-word name, or drop the article before it.
+`python eval/tagger_errors.py --model-dir <seed 1> <seed 2> <seed 3>`, once for taggers trained with `train/train_tagger.py --without-elner --seed N` and once for `--without-elner --without-synthetic --seed N`. Mean over the three seeds, standard deviation in brackets. The probes edit the Greek names in the synthetic test file: lowercase the name, keep only the surname of a two-word name, or drop the article before it.
 
 | | WikiANN + synthetic | WikiANN only |
 | --- | --- | --- |
