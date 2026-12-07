@@ -6,6 +6,10 @@ synthetic ID spans (AFM, AMKA, IBAN, PHONE, EMAIL) stay label O: the rules find 
 validation picks the epoch, by exact character-span F1, and stops training after PATIENCE epochs
 without a gain. Needs a CUDA GPU.
 
+Each epoch a fresh seeded share of the training sentences (--lowercase-share, 0 turns it off) is
+lowercased with the same spans, so the tagger also sees names without capital letters. Validation
+stays cased.
+
 --without-elner and --without-synthetic leave those records out, --train-fraction uses a seeded
 sample of the training records (for a learning curve) and --seed seeds Python's and torch's random
 generators. --leave-out-fold K (0 to 4, with --without-elner and --without-synthetic) leaves one
@@ -56,6 +60,7 @@ from records import (
 
 BASE_MODEL = "FacebookAI/xlm-roberta-base"
 DEFAULT_SEED = 42
+DEFAULT_LOWERCASE_SHARE = 0.25  # most sentences stay cased, like most real text
 IGNORE = -100  # label id that the loss skips (special tokens)
 BATCH_SIZE = 32  # fits in 12 GB at this length with bf16
 LEARNING_RATE = 2e-5  # a common starting value for fine-tuning an encoder like this
@@ -180,6 +185,12 @@ def main() -> None:
         help="share of the training records to use, in (0, 1]",
     )
     parser.add_argument(
+        "--lowercase-share",
+        type=float,
+        default=DEFAULT_LOWERCASE_SHARE,
+        help="share of the training sentences lowercased each epoch, in [0, 1]",
+    )
+    parser.add_argument(
         "--leave-out-fold",
         type=int,
         choices=range(FOLDS),
@@ -190,6 +201,8 @@ def main() -> None:
         parser.error("--leave-out-fold needs --without-elner and --without-synthetic")
     if args.leave_out_fold is not None and args.train_fraction < 1.0:
         parser.error("--leave-out-fold cannot be combined with --train-fraction")
+    if not 0 <= args.lowercase_share <= 1:
+        parser.error(f"--lowercase-share {args.lowercase_share} is outside [0, 1]")
 
     if not torch.cuda.is_available():
         raise SystemExit("No CUDA GPU found. Training on the CPU is not supported.")
@@ -207,14 +220,25 @@ def main() -> None:
     )
     print(f"{len(train_records)} training records")
     validation_records = load_records(args.data_dir, *WIKIANN_VALIDATION)
+    # str.lower() turns İ into two characters, which would shift the span offsets after it, so
+    # those sentences stay cased.
+    lowercased_records = [
+        {**record, "text": record["text"].lower()}
+        if len(record["text"].lower()) == len(record["text"])
+        else record
+        for record in train_records
+    ]
     tokenizer = AutoTokenizer.from_pretrained(BASE_MODEL)
     train_encoded = tokenize(tokenizer, train_records)
+    lowercased_encoded = tokenize(tokenizer, lowercased_records)
     print_unreproducible_share("train", train_records, train_encoded)
+    print_unreproducible_share("lowercased train", lowercased_records, lowercased_encoded)
     print_unreproducible_share(
         "validation", validation_records, tokenize(tokenizer, validation_records)
     )
 
     examples = encode(train_records, train_encoded)
+    lowercased_examples = encode(lowercased_records, lowercased_encoded)
     model = AutoModelForTokenClassification.from_pretrained(
         BASE_MODEL, num_labels=len(LABELS), id2label=dict(enumerate(LABELS))
     ).to("cuda")
@@ -231,11 +255,16 @@ def main() -> None:
     best_epoch = 0
     for epoch in range(1, MAX_EPOCHS + 1):
         model.train()
-        random.shuffle(examples)
+        # Drawn again every epoch, so a sentence can be seen both cased and lowercased.
+        epoch_examples = [
+            lowercased if random.random() < args.lowercase_share else cased
+            for cased, lowercased in zip(examples, lowercased_examples, strict=True)
+        ]
+        random.shuffle(epoch_examples)
         loss_sum = 0.0
         batches = 0
-        for first in range(0, len(examples), BATCH_SIZE):
-            batch = make_batch(examples[first : first + BATCH_SIZE], tokenizer.pad_token_id)
+        for first in range(0, len(epoch_examples), BATCH_SIZE):
+            batch = make_batch(epoch_examples[first : first + BATCH_SIZE], tokenizer.pad_token_id)
             batch = {name: tensor.to("cuda") for name, tensor in batch.items()}
             # bf16 is native on the RTX 5070, halves activation memory and needs no loss scaling.
             with torch.autocast("cuda", dtype=torch.bfloat16):
@@ -274,6 +303,7 @@ def main() -> None:
             "without_elner": args.without_elner,
             "without_synthetic": args.without_synthetic,
             "train_fraction": args.train_fraction,
+            "lowercase_share": args.lowercase_share,
             "leave_out_fold": args.leave_out_fold,
             "train_records": len(train_records),
             "best_epoch": best_epoch,

@@ -1,6 +1,6 @@
 # Evaluation
 
-Exact-span precision and recall: a span counts only if start, end and kind all match. Every number here comes from the script named with it, run on my machine (RTX 5070). The tagger is the one trained with `train/train_tagger.py --without-elner --seed 1` on WikiANN plus the synthetic train file (`eval/make_synthetic.py --seed 11 --split train --count 2000`).
+Exact-span precision and recall: a span counts only if start, end and kind all match. Every number here comes from the script named with it, run on my machine (RTX 5070). The tagger is the one trained with `train/train_tagger.py --without-elner --lowercase-share 0 --seed 1` on WikiANN plus the synthetic train file (`eval/make_synthetic.py --seed 11 --split train --count 2000`).
 
 ## Detectors
 
