@@ -270,7 +270,7 @@ def main() -> None:
     model = AutoModelForTokenClassification.from_pretrained(
         args.base_model, num_labels=len(LABELS), id2label=dict(enumerate(LABELS))
     ).to("cuda")
-    # fused needs less memory than the default foreach version; large needs that to stay in 12 GB.
+    # fused peaks lower in GPU memory than the default foreach version and runs faster.
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate, fused=True)
     micro_size = BATCH_SIZE // args.grad_accumulation
     # Stopping early leaves the rate partly decayed, since the schedule runs to MAX_EPOCHS.
