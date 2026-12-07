@@ -1,6 +1,7 @@
-"""Fine-tunes XLM-R base to tag PERSON spans (labels O, B-PERSON, I-PERSON).
+"""Fine-tunes XLM-R to tag PERSON spans (labels O, B-PERSON, I-PERSON).
 
-Base model: FacebookAI/xlm-roberta-base, MIT licence (stated on its Hugging Face model page).
+Base model: FacebookAI/xlm-roberta-base unless --base-model names another, such as
+FacebookAI/xlm-roberta-large. Both are MIT licensed (stated on their Hugging Face model pages).
 Training data: WikiANN el train, elNER train (Greek news) and data/synthetic_train.jsonl. The
 synthetic ID spans (AFM, AMKA, IBAN, PHONE, EMAIL) stay label O: the rules find those. Each epoch
 gets an exact character-span F1 on WikiANN el validation and on elNER validation, and the mean of
@@ -11,6 +12,10 @@ epochs without a gain. Needs a CUDA GPU.
 Each epoch a fresh seeded share of the training sentences (--lowercase-share, 0 turns it off) is
 lowercased with the same spans, so the tagger also sees names without capital letters. Validation
 stays cased.
+
+--learning-rate sets the peak learning rate. --grad-accumulation N splits each batch into
+micro-batches of BATCH_SIZE / N with one optimizer step per batch, so the step count and the
+learning-rate schedule stay the same; xlm-roberta-large needs 4 to stay within 12 GB of GPU memory.
 
 --without-elner and --without-synthetic leave those records out, --train-fraction uses a seeded
 sample of the training records (for a learning curve) and --seed seeds Python's and torch's random
@@ -61,12 +66,14 @@ from records import (
     training_records,
 )
 
-BASE_MODEL = "FacebookAI/xlm-roberta-base"
+DEFAULT_BASE_MODEL = "FacebookAI/xlm-roberta-base"
 DEFAULT_SEED = 42
 DEFAULT_LOWERCASE_SHARE = 0.25  # most sentences stay cased, like most real text
 IGNORE = -100  # label id that the loss skips (special tokens)
-BATCH_SIZE = 32  # fits in 12 GB at this length with bf16
-LEARNING_RATE = 2e-5  # a common starting value for fine-tuning an encoder like this
+# base fits in 12 GB at this length with bf16; large spills into shared system memory unless
+# --grad-accumulation 4 splits each batch.
+BATCH_SIZE = 32
+DEFAULT_LEARNING_RATE = 2e-5  # a common starting value for fine-tuning an encoder like this
 # The linear schedule needs a fixed number of steps; patience can stop training before this.
 MAX_EPOCHS = 15
 PATIENCE = 2  # epochs without a validation F1 gain over the best so far before training stops
@@ -178,6 +185,17 @@ def main() -> None:
     parser.add_argument("--data-dir", type=Path, default=Path("data"))
     parser.add_argument("--seed", type=int, default=DEFAULT_SEED)
     parser.add_argument(
+        "--base-model", default=DEFAULT_BASE_MODEL, help="Hugging Face id of the model to fine-tune"
+    )
+    parser.add_argument("--learning-rate", type=float, default=DEFAULT_LEARNING_RATE)
+    parser.add_argument(
+        "--grad-accumulation",
+        type=int,
+        choices=(1, 2, 4, 8),
+        default=1,
+        help=f"micro-batches per batch of {BATCH_SIZE}, to fit a larger model in GPU memory",
+    )
+    parser.add_argument(
         "--without-elner", action="store_true", help="leave out elNER train and validation"
     )
     parser.add_argument(
@@ -234,7 +252,7 @@ def main() -> None:
         else record
         for record in train_records
     ]
-    tokenizer = AutoTokenizer.from_pretrained(BASE_MODEL)
+    tokenizer = AutoTokenizer.from_pretrained(args.base_model)
     train_encoded = tokenize(tokenizer, train_records)
     lowercased_encoded = tokenize(tokenizer, lowercased_records)
     print_unreproducible_share("train", train_records, train_encoded)
@@ -250,9 +268,11 @@ def main() -> None:
     examples = encode(train_records, train_encoded)
     lowercased_examples = encode(lowercased_records, lowercased_encoded)
     model = AutoModelForTokenClassification.from_pretrained(
-        BASE_MODEL, num_labels=len(LABELS), id2label=dict(enumerate(LABELS))
+        args.base_model, num_labels=len(LABELS), id2label=dict(enumerate(LABELS))
     ).to("cuda")
-    optimizer = torch.optim.AdamW(model.parameters(), lr=LEARNING_RATE)
+    # fused peaks lower in GPU memory than the default foreach version and runs faster.
+    optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate, fused=True)
+    micro_size = BATCH_SIZE // args.grad_accumulation
     # Stopping early leaves the rate partly decayed, since the schedule runs to MAX_EPOCHS.
     total_steps = MAX_EPOCHS * math.ceil(len(examples) / BATCH_SIZE)
     scheduler = get_linear_schedule_with_warmup(
@@ -274,17 +294,24 @@ def main() -> None:
         loss_sum = 0.0
         batches = 0
         for first in range(0, len(epoch_examples), BATCH_SIZE):
-            batch = make_batch(epoch_examples[first : first + BATCH_SIZE], tokenizer.pad_token_id)
-            batch = {name: tensor.to("cuda") for name, tensor in batch.items()}
-            # bf16 is native on the RTX 5070, halves activation memory and needs no loss scaling.
-            with torch.autocast("cuda", dtype=torch.bfloat16):
-                loss = model(**batch).loss
-            loss.backward()
+            step_examples = epoch_examples[first : first + BATCH_SIZE]
+            # Gradients of the micro-batches add up, so the step sees the mean of their losses.
+            micro_starts = range(0, len(step_examples), micro_size)
+            for micro_first in micro_starts:
+                batch = make_batch(
+                    step_examples[micro_first : micro_first + micro_size], tokenizer.pad_token_id
+                )
+                batch = {name: tensor.to("cuda") for name, tensor in batch.items()}
+                # bf16 is native on the RTX 5070, halves activation memory and needs no loss
+                # scaling.
+                with torch.autocast("cuda", dtype=torch.bfloat16):
+                    loss = model(**batch).loss / len(micro_starts)
+                loss.backward()
+                loss_sum += loss.item()
             torch.nn.utils.clip_grad_norm_(model.parameters(), MAX_GRAD_NORM)
             optimizer.step()
             scheduler.step()
             optimizer.zero_grad()
-            loss_sum += loss.item()
             batches += 1
 
         precision, recall, f1 = score(model, tokenizer, wikiann_validation)
@@ -324,6 +351,9 @@ def main() -> None:
         # Written every epoch so a crash keeps the epochs that ran.
         summary = {
             "seed": args.seed,
+            "base_model": args.base_model,
+            "learning_rate": args.learning_rate,
+            "grad_accumulation": args.grad_accumulation,
             "without_elner": args.without_elner,
             "without_synthetic": args.without_synthetic,
             "train_fraction": args.train_fraction,
