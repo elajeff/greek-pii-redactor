@@ -1,6 +1,6 @@
 # Name tagger
 
-`train/train_tagger.py` fine-tunes [FacebookAI/xlm-roberta-base](https://huggingface.co/FacebookAI/xlm-roberta-base) (MIT) to tag person names. It trains on the WikiANN `el` train split, the elNER train split (Greek news) and 2000 synthetic sentences, and keeps the epoch with the best F1 on the WikiANN validation split, stopping after 2 epochs without a gain (15 at most). `--seed`, `--without-elner`, `--without-synthetic` and `--train-fraction` change the seed, drop the elNER or the synthetic sentences and train on a seeded share of the records; each epoch's numbers go to `epochs.json` in the output folder.
+`train/train_tagger.py` fine-tunes [FacebookAI/xlm-roberta-base](https://huggingface.co/FacebookAI/xlm-roberta-base) (MIT) to tag person names. It trains on the WikiANN `el` train split, the elNER train split (Greek news) and 2000 synthetic sentences, and keeps the epoch with the best F1 on the WikiANN validation split, stopping after 2 epochs without a gain (15 at most). Each epoch a fresh seeded quarter of the training sentences is lowercased with the same labels (`--lowercase-share`, 0 turns it off); validation stays cased. `--seed`, `--without-elner`, `--without-synthetic` and `--train-fraction` change the seed, drop the elNER or the synthetic sentences and train on a seeded share of the records; each epoch's numbers go to `epochs.json` in the output folder.
 
 ## Training
 
@@ -20,7 +20,7 @@ The weights stay outside the repo. For the model behind the scores in this repo,
 
 ## What the synthetic sentences add
 
-`python eval/tagger_errors.py --model-dir <seed 1> <seed 2> <seed 3>`, once for taggers trained with `train/train_tagger.py --without-elner --seed N` and once for `--without-elner --without-synthetic --seed N`. Mean over the three seeds, standard deviation in brackets. The probes edit the Greek names in the synthetic test file: lowercase the name, keep only the surname of a two-word name, or drop the article before it.
+`python eval/tagger_errors.py --model-dir <seed 1> <seed 2> <seed 3>`, once for taggers trained with `train/train_tagger.py --without-elner --lowercase-share 0 --seed N` and once for `--without-elner --without-synthetic --lowercase-share 0 --seed N`. Mean over the three seeds, standard deviation in brackets. The probes edit the Greek names in the synthetic test file: lowercase the name, keep only the surname of a two-word name, or drop the article before it.
 
 | | WikiANN + synthetic | WikiANN only |
 | --- | --- | --- |
