@@ -2,9 +2,11 @@
 
 Base model: FacebookAI/xlm-roberta-base, MIT licence (stated on its Hugging Face model page).
 Training data: WikiANN el train, elNER train (Greek news) and data/synthetic_train.jsonl. The
-synthetic ID spans (AFM, AMKA, IBAN, PHONE, EMAIL) stay label O: the rules find those. WikiANN el
-validation picks the epoch, by exact character-span F1, and stops training after PATIENCE epochs
-without a gain. Needs a CUDA GPU.
+synthetic ID spans (AFM, AMKA, IBAN, PHONE, EMAIL) stay label O: the rules find those. Each epoch
+gets an exact character-span F1 on WikiANN el validation and on elNER validation, and the mean of
+the two picks the epoch, so both count the same although WikiANN has about four times the
+sentences. With --without-elner, WikiANN validation alone picks it. Training stops after PATIENCE
+epochs without a gain. Needs a CUDA GPU.
 
 Each epoch a fresh seeded share of the training sentences (--lowercase-share, 0 turns it off) is
 lowercased with the same spans, so the tagger also sees names without capital letters. Validation
@@ -51,6 +53,7 @@ from greek_pii_redactor.tagger import (
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "eval"))
 from records import (
+    ELNER_VALIDATION,
     FOLDS,
     WIKIANN_VALIDATION,
     load_records,
@@ -174,7 +177,9 @@ def main() -> None:
     parser.add_argument("--out", type=Path, required=True, help="directory for the weights")
     parser.add_argument("--data-dir", type=Path, default=Path("data"))
     parser.add_argument("--seed", type=int, default=DEFAULT_SEED)
-    parser.add_argument("--without-elner", action="store_true", help="leave out elNER train")
+    parser.add_argument(
+        "--without-elner", action="store_true", help="leave out elNER train and validation"
+    )
     parser.add_argument(
         "--without-synthetic", action="store_true", help="leave out the synthetic sentences"
     )
@@ -219,7 +224,8 @@ def main() -> None:
         leave_out_fold=args.leave_out_fold,
     )
     print(f"{len(train_records)} training records")
-    validation_records = load_records(args.data_dir, *WIKIANN_VALIDATION)
+    wikiann_validation = load_records(args.data_dir, *WIKIANN_VALIDATION)
+    elner_validation = [] if args.without_elner else load_records(args.data_dir, *ELNER_VALIDATION)
     # str.lower() turns İ into two characters, which would shift the span offsets after it, so
     # those sentences stay cased.
     lowercased_records = [
@@ -234,8 +240,12 @@ def main() -> None:
     print_unreproducible_share("train", train_records, train_encoded)
     print_unreproducible_share("lowercased train", lowercased_records, lowercased_encoded)
     print_unreproducible_share(
-        "validation", validation_records, tokenize(tokenizer, validation_records)
+        "WikiANN validation", wikiann_validation, tokenize(tokenizer, wikiann_validation)
     )
+    if elner_validation:
+        print_unreproducible_share(
+            "elNER validation", elner_validation, tokenize(tokenizer, elner_validation)
+        )
 
     examples = encode(train_records, train_encoded)
     lowercased_examples = encode(lowercased_records, lowercased_encoded)
@@ -277,26 +287,40 @@ def main() -> None:
             loss_sum += loss.item()
             batches += 1
 
-        precision, recall, f1 = score(model, tokenizer, validation_records)
-        print(
-            f"epoch {epoch}: train loss {loss_sum / batches:.4f}, validation "
+        precision, recall, f1 = score(model, tokenizer, wikiann_validation)
+        epoch_numbers = {
+            "epoch": epoch,
+            "train_loss": loss_sum / batches,
+            "precision": precision,
+            "recall": recall,
+            "f1": f1,
+        }
+        report = (
+            f"epoch {epoch}: train loss {loss_sum / batches:.4f}, WikiANN validation "
             f"precision {precision:.3f} recall {recall:.3f} F1 {f1:.3f}"
         )
-        if f1 > best_f1:
-            best_f1 = f1
+        selection_f1 = f1
+        if elner_validation:
+            elner_precision, elner_recall, elner_f1 = score(model, tokenizer, elner_validation)
+            selection_f1 = (f1 + elner_f1) / 2
+            epoch_numbers |= {
+                "elner_precision": elner_precision,
+                "elner_recall": elner_recall,
+                "elner_f1": elner_f1,
+                "mean_f1": selection_f1,
+            }
+            report += (
+                f", elNER validation precision {elner_precision:.3f} recall {elner_recall:.3f} "
+                f"F1 {elner_f1:.3f}, mean F1 {selection_f1:.3f}"
+            )
+        print(report)
+        if selection_f1 > best_f1:
+            best_f1 = selection_f1
             best_epoch = epoch
             model.save_pretrained(args.out)
             tokenizer.save_pretrained(args.out)
             print(f"saved epoch {epoch} to {args.out}")
-        epoch_log.append(
-            {
-                "epoch": epoch,
-                "train_loss": loss_sum / batches,
-                "precision": precision,
-                "recall": recall,
-                "f1": f1,
-            }
-        )
+        epoch_log.append(epoch_numbers)
         # Written every epoch so a crash keeps the epochs that ran.
         summary = {
             "seed": args.seed,
