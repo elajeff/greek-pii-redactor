@@ -276,14 +276,17 @@ def main() -> None:
         started = time.perf_counter()
         with (model_dir / "epochs.json").open(encoding="utf-8") as file:
             setup = json.load(file)
+        # Directories trained before elNER was added have no without_elner key.
+        without_elner = setup.get("without_elner", True)
         print(
             f"\n== {model_dir}: seed {setup['seed']}, train fraction {setup['train_fraction']}, "
-            f"{setup['train_records']} train records, "
+            f"{setup['train_records']} train records, without elNER {without_elner}, "
             f"without synthetic {setup['without_synthetic']}"
         )
         train = training_records(
             args.data_dir,
             seed=setup["seed"],
+            without_elner=without_elner,
             without_synthetic=setup["without_synthetic"],
             train_fraction=setup["train_fraction"],
             leave_out_fold=setup.get("leave_out_fold"),

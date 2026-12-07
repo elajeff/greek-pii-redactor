@@ -20,6 +20,7 @@ DOWNLOAD_NER = "python eval/download_ner.py"
 WIKIANN_TRAIN = ("wikiann_el_train.jsonl", DOWNLOAD_NER)
 WIKIANN_VALIDATION = ("wikiann_el_validation.jsonl", DOWNLOAD_NER)
 WIKIANN_TEST = ("wikiann_el_test.jsonl", DOWNLOAD_NER)
+ELNER_TRAIN = ("elner_train.jsonl", DOWNLOAD_NER)
 ELNER_TEST = ("elner_test.jsonl", DOWNLOAD_NER)
 SYNTHETIC_TRAIN = (
     "synthetic_train.jsonl",
@@ -49,10 +50,12 @@ def fold_of(record: dict) -> int:
 
 
 def training_records(
-    data_dir: Path, *, seed: int, without_synthetic: bool, train_fraction: float,
-    leave_out_fold: int | None,
+    data_dir: Path, *, seed: int, without_elner: bool, without_synthetic: bool,
+    train_fraction: float, leave_out_fold: int | None,
 ) -> list[dict]:
     records = load_records(data_dir, *WIKIANN_TRAIN)
+    if not without_elner:
+        records.extend(load_records(data_dir, *ELNER_TRAIN))
     if not without_synthetic:
         records.extend(load_records(data_dir, *SYNTHETIC_TRAIN))
     if leave_out_fold is not None:

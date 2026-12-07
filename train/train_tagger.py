@@ -1,15 +1,16 @@
 """Fine-tunes XLM-R base to tag PERSON spans (labels O, B-PERSON, I-PERSON).
 
 Base model: FacebookAI/xlm-roberta-base, MIT licence (stated on its Hugging Face model page).
-Training data: WikiANN el train and data/synthetic_train.jsonl. The synthetic ID spans (AFM, AMKA,
-IBAN, PHONE, EMAIL) stay label O: the rules find those. WikiANN el validation picks the epoch, by
-exact character-span F1, and stops training after PATIENCE epochs without a gain. Needs a CUDA GPU.
+Training data: WikiANN el train, elNER train (Greek news) and data/synthetic_train.jsonl. The
+synthetic ID spans (AFM, AMKA, IBAN, PHONE, EMAIL) stay label O: the rules find those. WikiANN el
+validation picks the epoch, by exact character-span F1, and stops training after PATIENCE epochs
+without a gain. Needs a CUDA GPU.
 
---without-synthetic trains on WikiANN only, --train-fraction uses a seeded sample of the training
-records (for a learning curve) and --seed seeds Python's and torch's random generators.
---leave-out-fold K (0 to 4, with --without-synthetic) leaves one fifth of the WikiANN training
-records out, to score them with a model that never saw them. Each epoch's numbers go to
-epochs.json in --out.
+--without-elner and --without-synthetic leave those records out, --train-fraction uses a seeded
+sample of the training records (for a learning curve) and --seed seeds Python's and torch's random
+generators. --leave-out-fold K (0 to 4, with --without-elner and --without-synthetic) leaves one
+fifth of the WikiANN training records out, to score them with a model that never saw them. Each
+epoch's numbers go to epochs.json in --out.
 
 Setup: pip install -e ".[tagger]". A missing data file prints the command that creates it.
 Run (the weights directory must be outside the repo, nothing from it is committed):
@@ -168,7 +169,10 @@ def main() -> None:
     parser.add_argument("--out", type=Path, required=True, help="directory for the weights")
     parser.add_argument("--data-dir", type=Path, default=Path("data"))
     parser.add_argument("--seed", type=int, default=DEFAULT_SEED)
-    parser.add_argument("--without-synthetic", action="store_true", help="train on WikiANN only")
+    parser.add_argument("--without-elner", action="store_true", help="leave out elNER train")
+    parser.add_argument(
+        "--without-synthetic", action="store_true", help="leave out the synthetic sentences"
+    )
     parser.add_argument(
         "--train-fraction",
         type=fraction,
@@ -182,8 +186,8 @@ def main() -> None:
         help="leave this fold of the WikiANN training records out of training",
     )
     args = parser.parse_args()
-    if args.leave_out_fold is not None and not args.without_synthetic:
-        parser.error("--leave-out-fold needs --without-synthetic")
+    if args.leave_out_fold is not None and not (args.without_elner and args.without_synthetic):
+        parser.error("--leave-out-fold needs --without-elner and --without-synthetic")
     if args.leave_out_fold is not None and args.train_fraction < 1.0:
         parser.error("--leave-out-fold cannot be combined with --train-fraction")
 
@@ -196,6 +200,7 @@ def main() -> None:
     train_records = training_records(
         args.data_dir,
         seed=args.seed,
+        without_elner=args.without_elner,
         without_synthetic=args.without_synthetic,
         train_fraction=args.train_fraction,
         leave_out_fold=args.leave_out_fold,
@@ -266,6 +271,7 @@ def main() -> None:
         # Written every epoch so a crash keeps the epochs that ran.
         summary = {
             "seed": args.seed,
+            "without_elner": args.without_elner,
             "without_synthetic": args.without_synthetic,
             "train_fraction": args.train_fraction,
             "leave_out_fold": args.leave_out_fold,
