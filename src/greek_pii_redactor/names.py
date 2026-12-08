@@ -306,13 +306,17 @@ class Names:
 
     def unlisted_nominative(self, form: str, role: str, gender: str, case: str) -> str | None:
         """The rules' nominative if it is a known name, one of known_names (Γιαννακέα:
-        Γιαννακέας), else predict_nominative's when it is at least READ_BACK_THRESHOLD sure, else
-        the rules'. A predicted name that is not known gives way to the one known name spelt like
-        it without accents whose form in this case by the rules is the given form (Φιλαρέτου:
-        Φιλάρετος, not Φιλαρέτος)."""
+        Γιαννακέας), or the form has one syllable, else predict_nominative's when it is at least
+        READ_BACK_THRESHOLD sure, else the rules'. A predicted name that is not known gives way to
+        the one known name spelt like it without accents whose form in this case by the rules is
+        the given form (Φιλαρέτου: Φιλάρετος, not Φιλαρέτος)."""
         surname_only = role == "surname"
         rules = nominative(form, gender, case, surname_only=surname_only)
         if rules is not None and rules in self.known_names(rules, role, gender):
+            return rules
+        # Such a word can be an article inside the name (του Θεολόγου), which is not to be read
+        # back as τος.
+        if len(syllables(form, False)) == 1:
             return rules
         found, probability = self.predict_nominative(form, role, gender, case)
         if probability < READ_BACK_THRESHOLD:
