@@ -328,6 +328,26 @@ def test_restore_of_a_lone_name_after_a_title(
 @pytest.mark.parametrize(
     "text, name, reply, expected",
     [
+        ("Ο Τζων Κέρι ήρθε.", "Τζων Κέρι", "Το σπίτι του [PERSON_1].", "Το σπίτι του Τζων Κέρι."),
+        # Not read back as Χάρις Κέρις.
+        ("Το σπίτι του Χάρι Κέρι.", "Χάρι Κέρι", "Ο [PERSON_1] ήρθε.", "Ο Χάρι Κέρι ήρθε."),
+        # A first name in -ος is inflected whatever the surname.
+        (
+            "Ο Αδόλφος Χίτλερ ήρθε.",
+            "Αδόλφος Χίτλερ",
+            "Το σπίτι του [PERSON_1].",
+            "Το σπίτι του Αδόλφου Χίτλερ.",
+        ),
+    ],
+)
+def test_restore_of_a_foreign_name(text: str, name: str, reply: str, expected: str) -> None:
+    _, placeholders = redact(text, find_names(name))
+    assert restore(reply, placeholders) == expected
+
+
+@pytest.mark.parametrize(
+    "text, name, reply, expected",
+    [
         # The rules give Κρέωνα.
         ("Ο Κρέων ήρθε.", "Κρέων", "Είδα τον [PERSON_1].", "Είδα τον Κρέοντα."),
         # The rules can't read a nominative from -ονος.
