@@ -2,6 +2,8 @@
 
 Removes personal data from Greek and English text before it goes to an LLM, and puts it back in the reply. It finds person names, ΑΦΜ, ΑΜΚΑ, IBAN, phone numbers and emails and swaps them for placeholders like `[PERSON_1]`. Greek names change with the case, so on the way back it writes each name in the case the reply needs.
 
+There's a [demo on Hugging Face](https://huggingface.co/spaces/elajeff/greek-pii-redactor): paste Greek text, redact it, then edit the redacted text like an LLM reply and restore it.
+
 Built with Python 3.13, PyTorch and Hugging Face Transformers (a fine-tuned XLM-RoBERTa finds the names), FastAPI for the proxy and scikit-learn for the name forms. I started it to see whether a small model trained for one language and one task could beat a general tool and a general LLM at it. The comparison is below.
 
 ## How it compares
