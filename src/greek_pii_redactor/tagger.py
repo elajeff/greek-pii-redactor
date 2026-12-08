@@ -21,7 +21,7 @@ MAX_LENGTH = 128
 # window is whole in the next. Truncating instead would silently drop the names after the cut.
 WINDOW_OVERLAP = 32
 # A long text has many windows; running them all at once ran out of 12 GB on a 1 MB text.
-# 64 windows of 128 tokens add about 0.3 GB to the model's 1.1 GB.
+# 64 windows of 128 tokens add about 0.4 GB to xlm-roberta-large's 2.2 GB.
 WINDOW_BATCH_SIZE = 64
 
 
