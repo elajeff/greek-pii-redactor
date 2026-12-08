@@ -330,6 +330,15 @@ def nominative_candidates(
                 ]
                 if found and all(found):
                     yield form["text"], found
+    # After any other word (καθηγητής, και) the case is unknown. The name is taken as a nominative
+    # only if its first token ends like one: in -ς for a man, not in -ς for a woman.
+    for form, context in zip(forms, contexts, strict=True):
+        form_gender = gender or gender_of(form["text"])
+        if form["article"] and context is None and form_gender:
+            # lower() also gives ς for a final capital Σ.
+            ends_in_sigma = form["text"].split()[0].lower().endswith("ς")
+            if ends_in_sigma == (form_gender == "M"):
+                yield form["text"], accent_readings(form["text"], guess_accents)
 
 
 def skip_shorter(

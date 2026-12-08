@@ -59,7 +59,8 @@ A form not in the lexicon is read back by the rules when they give a known name,
 ### Either way
 
 - Two forms of one person with no article before them (a bare nominative and a bare genitive) can't be told apart in the reply, so `restore` of the redacted text may not give the input back exactly.
-- A word before the placeholder that is not an article, title or greeting, or words between them (του κ. [PERSON_1]), make restore use the first form seen. A number counts: «Ήρθαν 3 Νίκος Παπαδόπουλος.» stores the article "3" and gives no nominative.
+- A word before the placeholder that is not an article, title or greeting, or words between them (του κ. [PERSON_1]), make restore use the first form seen. A number counts as a word.
+- A name the input has after such a word («καθηγητής Νίκος», «και Μαρία») gives a nominative only if its first token ends like one: in -ς for a man, not in -ς for a woman. A genitive in -ς passes for a man's nominative: «ο γιος Κίμωνος» and «τον [PERSON_1]» give «τον Κίμωνο».
 - A name seen after punctuation with no greeting (often a vocative: «Ευχαριστώ, Νίκο Παπαδόπουλε») counts as a nominative and wins over a seen genitive: with «Το σπίτι του Νίκου Παπαδοπούλου.» also seen, «Ο [PERSON_1]» restores as «Ο Νίκο Παπαδόπουλε». After a greeting («Καλημέρα, Νίκο») the case is read as a vocative.
 - A man and a woman can still merge when the tokens are identical (Κώστα), and surnames spelled differently (Παπαδόπουλος, Παπαδόπουλλος) are separate people. The rare genitive Γιάννου is not matched with Γιάννης.
 
