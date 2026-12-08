@@ -34,7 +34,7 @@ greek-pii-redactor finds 92% of the names, Presidio and the LLM 73%. Presidio's 
 
 ### Speed
 
-For the 2000 WikiANN sentences greek-pii-redactor takes 15 seconds on my RTX 5070, about twice Presidio's 7, against the LLM's 71 minutes. Without a GPU it's the slow part: about 3 minutes. The times are averages of three runs, except the LLM, which I ran once. Precision and recall for each dataset, and the commands, are in [docs/evaluation.md](https://github.com/elajeff/greek-pii-redactor/blob/main/docs/evaluation.md).
+For the 2000 WikiANN sentences greek-pii-redactor takes 15 seconds on my RTX 5070, about twice Presidio's 7, against the LLM's 71 minutes. Without a GPU it's the slow part: about 3 minutes. The times are averages of three runs, except the LLM, which I ran once. I also tried the tagger as 8-bit ONNX: on the CPU it was 5.5 to 6.5 times faster than PyTorch with close to the same scores, though the package still runs PyTorch. Precision and recall for each dataset, and the commands, are in [docs/evaluation.md](https://github.com/elajeff/greek-pii-redactor/blob/main/docs/evaluation.md).
 
 ## What it does
 
