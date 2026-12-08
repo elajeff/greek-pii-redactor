@@ -111,7 +111,7 @@ The single runs behind the averages: Presidio 8.4, 6.5, 7.0 s on the GPU and 7.3
 | ONNX | 0.916 / 0.916 | 150.5 s | 0.922 / 0.941 | 78.1 s |
 | ONNX, 8-bit | 0.907 / 0.919 | 49.2 s | 0.923 / 0.946 | 31.1 s |
 
-ONNX on its own gives the same counts as PyTorch in about half the time. The 8-bit model is 5 to 6.5 times faster than PyTorch: on Universal NER it finds 2 more names and makes 5 more wrong hits, on WikiANN it finds 5 more with the same wrong hits. It's one 561 MB file, against 2236 MB for the ONNX model. One run each on a 12-thread CPU, with PyTorch at its default of 6 threads.
+ONNX on its own gives the same counts as PyTorch in about half the time. The 8-bit model is 5.5 to 6.5 times faster than PyTorch: on Universal NER it finds 2 more names and makes 5 more wrong hits, on WikiANN it finds 5 more with the same wrong hits. It's one 561 MB file, against 2236 MB for the ONNX model. One run each on a 12-thread CPU, with PyTorch at its default of 6 threads.
 
 ## Repeatability
 

@@ -55,7 +55,6 @@ def tag_with_onnx(
         return_tensors="np",
     )
     offsets = encoded.pop("offset_mapping").tolist()
-    encoded.pop("overflow_to_sample_mapping")
     spans: list[Span] = []
     for first in range(0, len(offsets), WINDOW_BATCH_SIZE):
         window_slice = slice(first, first + WINDOW_BATCH_SIZE)
