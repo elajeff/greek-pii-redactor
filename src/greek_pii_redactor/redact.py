@@ -14,8 +14,10 @@ from greek_pii_redactor.inflect import (
     accent_candidates,
     accent_on_second_to_last,
     drop_tonos_and_unseen_diaeresis,
+    ends_like_no_greek_surname,
     gender_of,
     inflect_name,
+    is_foreign_name,
     is_listed,
     is_titled_first_name,
     needs_accent,
@@ -339,7 +341,16 @@ def nominative_candidates(
     if gender:
         for form, context in zip(forms, contexts, strict=True):
             if context and context.case != "nominative":
-                lone_after_title = context.after_title and len(form["text"].split()) == 1
+                tokens = form["text"].split()
+                # A man's name with both ends foreign (Χάρι Κέρι) is its own nominative.
+                if (
+                    gender == "M"
+                    and is_foreign_name(form["text"])
+                    and ends_like_no_greek_surname(tokens[0])
+                ):
+                    yield form["text"], accent_readings(form["text"], guess_accents)
+                    continue
+                lone_after_title = context.after_title and len(tokens) == 1
                 found = [
                     read_after_title(reading, gender, context.case, read_back)
                     if lone_after_title
@@ -389,7 +400,10 @@ def agreed_form(
             and len(nominative_name.split()) == 1
             and not is_titled_first_name(nominative_name, name_gender)
         )
-        inflected = name_gender and inflect(nominative_name, name_gender, case, lone_surname)
+        if name_gender == "M" and is_foreign_name(nominative_name):
+            inflected = nominative_name
+        else:
+            inflected = name_gender and inflect(nominative_name, name_gender, case, lone_surname)
         if not inflected:
             return None
         tokens = inflected.split()
