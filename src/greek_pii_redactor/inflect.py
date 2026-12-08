@@ -319,11 +319,11 @@ def nominative(form: str, gender: str, case: str, surname_only: bool) -> str | N
 
 
 def ends_like_no_greek_surname(token: str) -> bool:
-    """Whether a token of three letters or more ends in one of FOREIGN_FINAL_LETTERS, in ς after
+    """Whether a token of two letters or more ends in one of FOREIGN_FINAL_LETTERS, in ς after
     a consonant, or in ν other than the -ων of a word of two or more syllables."""
     word = token.lower()
-    # Initials and two-letter words are not judged, so Λι does not count as foreign.
-    if len(word) < 3:
+    # word[-2] below needs two letters.
+    if len(word) < 2:
         return False
     if word.endswith("ς"):
         return word[-2] not in VOWELS

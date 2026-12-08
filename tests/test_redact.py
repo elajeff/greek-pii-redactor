@@ -329,6 +329,7 @@ def test_restore_of_a_lone_name_after_a_title(
     "text, name, reply, expected",
     [
         ("Ο Τζων Κέρι ήρθε.", "Τζων Κέρι", "Το σπίτι του [PERSON_1].", "Το σπίτι του Τζων Κέρι."),
+        ("Ο Τζων Λι ήρθε.", "Τζων Λι", "Το σπίτι του [PERSON_1].", "Το σπίτι του Τζων Λι."),
         # Not read back as Χάρις Κέρις.
         ("Το σπίτι του Χάρι Κέρι.", "Χάρι Κέρι", "Ο [PERSON_1] ήρθε.", "Ο Χάρι Κέρι ήρθε."),
         # A first name in -ς or -ων is inflected whatever the surname.
