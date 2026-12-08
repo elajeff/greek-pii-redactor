@@ -103,7 +103,7 @@ The single runs behind the averages: Presidio 8.4, 6.5, 7.0 s on the GPU and 7.3
 
 ## 8-bit ONNX on the CPU
 
-`CUDA_VISIBLE_DEVICES=-1 python eval/onnx_tagger.py --model-dir <tagger> --out <folder>` exports the tagger to ONNX, quantises its weights to 8-bit integers with ONNX Runtime's dynamic quantisation, and scores PyTorch, ONNX and 8-bit ONNX on the CPU, PERSON only. The package itself still runs the PyTorch model.
+`CUDA_VISIBLE_DEVICES=-1 python eval/onnx_tagger.py --model-dir <tagger> --out <folder>` exports the tagger to ONNX, quantises its weights to 8-bit integers with ONNX Runtime's dynamic quantisation, and scores PyTorch, ONNX and 8-bit ONNX on the CPU, PERSON only. `<folder>` can be passed as `--model-dir` to the package installed with the `onnx` extra.
 
 | | Universal NER P / R | Universal NER time | WikiANN P / R | WikiANN time |
 | --- | --- | --- | --- | --- |

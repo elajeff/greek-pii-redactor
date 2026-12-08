@@ -34,7 +34,7 @@ greek-pii-redactor finds 92% of the names, Presidio and the LLM 73%. Presidio's 
 
 ### Speed
 
-For the 2000 WikiANN sentences greek-pii-redactor takes 15 seconds on my RTX 5070, about twice Presidio's 7, against the LLM's 71 minutes. Without a GPU it's the slow part: about 3 minutes. The times are averages of three runs, except the LLM, which I ran once. I also tried the tagger as 8-bit ONNX: on the CPU it was 5.5 to 6.5 times faster than PyTorch with close to the same scores, though the package still runs PyTorch. Precision and recall for each dataset, and the commands, are in [docs/evaluation.md](https://github.com/elajeff/greek-pii-redactor/blob/main/docs/evaluation.md).
+For the 2000 WikiANN sentences greek-pii-redactor takes 15 seconds on my RTX 5070, about twice Presidio's 7, against the LLM's 71 minutes. Without a GPU it's the slow part: about 3 minutes. The times are averages of three runs, except the LLM, which I ran once. I also tried the tagger as 8-bit ONNX: on the CPU it was 5.5 to 6.5 times faster than PyTorch with close to the same scores. Precision and recall for each dataset, and the commands, are in [docs/evaluation.md](https://github.com/elajeff/greek-pii-redactor/blob/main/docs/evaluation.md).
 
 ## What it does
 
@@ -68,7 +68,7 @@ reply = client.chat.completions.create(
 print(reply.choices[0].message.content)
 ```
 
-The key is passed on to the upstream as the `Authorization` header; Ollama ignores it, a hosted provider needs its real key there. Started like this, the proxy only replaces IDs. To replace names too, install the `tagger` extra (torch and transformers), download the [name tagger](https://huggingface.co/elajeff/greek-pii-redactor-ner) with `hf download elajeff/greek-pii-redactor-ner --local-dir tagger`, and add `--model-dir tagger`. The tagger is a 2.1 GB download; its model page also has the command for the older 1.1 GB version, which is faster on a CPU and finds fewer names. With it, the upstream gets `Γράψε ένα σύντομο ευχαριστήριο email προς τον [PERSON_1] (ΑΦΜ [AFM_1]).` and the name and ΑΦΜ are put back in the reply.
+The key is passed on to the upstream as the `Authorization` header; Ollama ignores it, a hosted provider needs its real key there. Started like this, the proxy only replaces IDs. To replace names too, install the `tagger` extra (torch and transformers), download the [name tagger](https://huggingface.co/elajeff/greek-pii-redactor-ner) with `hf download elajeff/greek-pii-redactor-ner --local-dir tagger`, and add `--model-dir tagger`. The tagger is a 2.1 GB download; its model page also has the command for the older 1.1 GB version, which is faster on a CPU and finds fewer names. With it, the upstream gets `Γράψε ένα σύντομο ευχαριστήριο email προς τον [PERSON_1] (ΑΦΜ [AFM_1]).` and the name and ΑΦΜ are put back in the reply. An 8-bit ONNX copy of the tagger needs the `onnx` extra instead, which doesn't install torch; [docs/proxy.md](https://github.com/elajeff/greek-pii-redactor/blob/main/docs/proxy.md#command-line) says what its folder holds.
 
 To work on the code instead, clone the repository and install it with `pip install -e ".[serve]"` from its root.
 
