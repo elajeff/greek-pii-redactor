@@ -301,9 +301,24 @@ def test_restore_derives_the_case_the_reply_needs(reply: str, expected: str) -> 
             "Το βιβλίο του [PERSON_1].",
             "Το βιβλίο του Μπούσιου.",
         ),
+        # A name Faker lists only as a first name stays one after a title.
+        ("Ο κύριος Νίκος ήρθε.", "Νίκος", "Καλημέρα κύριε [PERSON_1].", "Καλημέρα κύριε Νίκο."),
+        (
+            "Το σπίτι της κυρίας Αγλαΐας.",
+            "Αγλαΐας",
+            "Η κυρία [PERSON_1] ήρθε.",
+            "Η κυρία Αγλαΐα ήρθε.",
+        ),
+        # A man's genitive in -ου is not read as a first name.
+        (
+            "Το σπίτι του κυρίου Γεωργίου.",
+            "Γεωργίου",
+            "Ο κύριος [PERSON_1] ήρθε.",
+            "Ο κύριος Γεωργίου ήρθε.",
+        ),
     ],
 )
-def test_restore_treats_a_lone_name_after_a_title_as_a_surname(
+def test_restore_of_a_lone_name_after_a_title(
     text: str, name: str, reply: str, expected: str
 ) -> None:
     _, placeholders = redact(text, find_names(name))
@@ -327,10 +342,10 @@ def test_restore_treats_a_lone_name_after_a_title_as_a_surname(
         ),
         # Not in the lexicon: the rules' Γιαννακέας is a Faker surname, so no classifier is needed.
         (
-            "Καλημέρα, κύριε Γιαννακέα.",
-            "Γιαννακέα",
+            "Καλημέρα, κύριε Γιάννη Γιαννακέα.",
+            "Γιάννη Γιαννακέα",
             "Ο κύριος [PERSON_1] ήρθε.",
-            "Ο κύριος Γιαννακέας ήρθε.",
+            "Ο κύριος Γιάννης Γιαννακέας ήρθε.",
         ),
     ],
 )

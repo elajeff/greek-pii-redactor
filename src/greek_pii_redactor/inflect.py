@@ -2,7 +2,8 @@
 
 Case names match redact.ARTICLES: "nominative", "genitive", "accusative", "vocative".
 In a full name the first token is the first name and later tokens are surnames. A single token is
-a first name, except after a title (surname_only=True).
+a first name. After a title it is a surname (surname_only=True), unless is_titled_first_name says
+it is a first name.
 
 Limit: the rules follow the Faker el_GR name lists, not all Greek. Folk first names in -ιος
 (Σπήλιος, Στέλλιος) are treated as learned (Σπηλίου instead of Σπήλιου). A lone female name in
@@ -192,7 +193,7 @@ def inflection_roles(tokens: list[str], gender: str, surname_only: bool) -> list
         if gender == "F" and first_name and len(tokens) == 1:
             first_name = (
                 token.endswith(LONE_FEMALE_FIRST_ENDINGS)
-                or strip_accents(token).lower() in lone_female_first_names()
+                or strip_accents(token).lower() in first_names_only("F")
             )
         roles.append("first" if first_name else "surname")
     return roles
@@ -315,14 +316,26 @@ def nominative(form: str, gender: str, case: str, surname_only: bool) -> str | N
 
 
 @cache
-def lone_female_first_names() -> set[str]:
-    """Unaccented lowercase forms of the Faker el_GR female first names that are not also female
-    surnames."""
+def first_names_only(gender: str) -> set[str]:
+    """Unaccented lowercase forms of the Faker el_GR first names of a gender that are not also
+    surnames of that gender."""
     from faker.providers.person import el_GR  # slow to import, as in accents_by_plain_form
 
-    surnames = {strip_accents(name).lower() for name in el_GR.Provider.last_names_female}
-    first_names = {strip_accents(name).lower() for name in el_GR.Provider.first_names_female}
-    return first_names - surnames
+    names = el_GR.Provider
+    firsts = names.first_names_male if gender == "M" else names.first_names_female
+    surnames = names.last_names_male if gender == "M" else names.last_names_female
+    return {strip_accents(name).lower() for name in firsts} - {
+        strip_accents(name).lower() for name in surnames
+    }
+
+
+def is_titled_first_name(token: str, gender: str) -> bool:
+    """Whether a lone nominative token after a title is a first name (κύριος Νίκος, κυρία
+    Αγλαΐα) and not a surname."""
+    # Women's first names in -ω/-ώ count without being listed: no listed female surname ends so.
+    if gender == "F" and token.lower().endswith(("ω", "ώ")):
+        return True
+    return strip_accents(token).lower() in first_names_only(gender)
 
 
 @cache

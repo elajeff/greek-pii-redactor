@@ -27,6 +27,8 @@ Pass `redact` a name detector as its second argument to replace names too, for e
 
 On restore, the word before the placeholder (an article, a title like κυρίου, or a greeting like Καλημέρα) sets the case. If the input never had that case, restore builds it with the rules in `inflect.py`: Νίκος Παπαδόπουλος seen, «του [PERSON_1]» gives «του Νίκου Παπαδοπούλου» and «Καλημέρα, [PERSON_1]» gives «Καλημέρα, Νίκο Παπαδόπουλε». A genitive like Αλεξάνδρου doesn't show whether the accent moved, so it is looked up in Faker's el_GR names (Αλέξανδρος). Where neither gives an answer (an unlisted name like Ζβόρκανου), restore uses the first form seen.
 
+A lone name the input had after a title is taken as a surname, unless Faker lists it as a first name and not as a surname («Ο κύριος Νίκος», then «κύριε Νίκο»), or it is a woman's in -ω/-ώ (Κατίγκω).
+
 With `--names-dir` (in code, `restore(reply, mapping, load_names(names_dir))` from `names.py`), the forms come from the case tables in Greek Wiktionary. For a name not in them they come from a classifier trained on those tables by `train/train_inflection.py`, or from the rules where the classifier is unsure. `eval/download_names.py` downloads the tables first.
 
 `python eval/inflection.py --seed 7 --count 500` restores 1242 names, each seen once in the input in one case and asked for in the reply in another. 0.0% come out in the wrong case, against 53.5% when restore only picks among the forms seen in the input. Its names are drawn from the same Faker lists the genitive lookup uses, so it says nothing about a genitive in -ου of a name they don't have. The expected forms come from the same rules restore uses, so this measures choosing and building the case, not whether the rules' Greek is right; `eval/wiktionary.py` checks the rules against Wiktionary's tables.
@@ -39,6 +41,7 @@ A placeholder that isn't in the mapping (the LLM made it up, or the CLI got the 
 
 - Restore builds the case a reply needs from the forms seen in the input and the rules in `inflect.py`, so the Greek can still be wrong where the rules can't tell:
   - A seen genitive in -ου gives the nominative by rule for -όπουλου/-οπούλου and, for a first name, for 2 syllables (Νίκου), -ίου (Γεωργίου) and -αίου (Ματθαίου). Any other is looked up in Faker's male names in -ος: a first name among first names and surnames, a surname among surnames only, so that «Γιάννη Γεωργίου» keeps its surname. A surname that isn't in that list stays genitive («κυρίου Βενιζέλου»), and so does an unlisted first name.
+  - A man's genitive in -ου after a title is not read as a first name, because it is often a surname that never changes (Γεωργίου), so «του κυρίου Νίκου» stays genitive.
   - The folk first names Σπήλιος and Στέλλιος are read as learned.
   - A lone female name in -η, -ή or -ά that Faker doesn't list as a first name only is left as it is.
   - Surname-first order (Παπαδοπούλου Μαρία).
@@ -53,6 +56,7 @@ Each token's forms come from the Wiktionary lexicon, or for a name not in it fro
 
 A form not in the lexicon is read back by the rules when they give a known name, one in the lexicon or in Faker's el_GR lists («κύριε Γιαννακέα» gives «Ο κύριος Γιαννακέας»). Otherwise the classifier reads it back when it is at least `READ_BACK_THRESHOLD` (in `names.py`) sure, and the rules when it is less sure («κύριε Ζβορκέα» gives «Ο κύριος Ζβορκέας»). A name from the classifier that is not known gives way to a known name spelt the same without accents whose form by the rules is the one seen: «του Φιλαρέτου» gives «Ο Φιλάρετος», not Φιλαρέτος.
 
+- A man's surname in -ους that the lexicon has as a first name's genitive is read as that first name after a title: «του κυρίου Χαραλάμπους» gives «Ο κύριος Χαράλαμπος».
 - A surname in -ός that is not in the lexicon, where its -ούς twin is, has its genitive -ού read back as the twin. With the `--holdout 0.1 --seed 7` build, Ντουρουντού gives Ντουρουντούς; the `--holdout 0` build lists both, so the rules' Ντουρουντός is used.
 - A male surname in -ου that neither the lexicon nor Faker knows, and that the rules can't read back, can be given a misspelt nominative by the classifier when it is at least `READ_BACK_THRESHOLD` sure. With the `--holdout 0.1 --seed 7` build, «του κυρίου Χατζηκοκκίνου» gives «Ο κύριος Χατζηκοκκίνος»; the `--holdout 0` build lists the name, so it gives «Ο κύριος Χατζηκόκκινος».
 
