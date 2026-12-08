@@ -11,7 +11,7 @@ from transformers import (
     PreTrainedTokenizerFast,
 )
 
-from greek_pii_redactor.rules import Span, merge_names
+from greek_pii_redactor.rules import Span, whole_words
 
 LABELS = ("O", "B-PERSON", "I-PERSON")
 OUTSIDE, BEGIN, INSIDE = range(len(LABELS))
@@ -76,8 +76,9 @@ def tag_texts(
     ):
         found[text_index] += decode_spans(window_offsets, window_labels)
 
-    # The same name seen in two windows, or cut in one and whole in the other.
-    return [merge_names(spans) for spans in found]
+    # Labels are per token, so a span can stop inside a word. The merge also joins a name seen in
+    # two windows, or cut in one and whole in the other.
+    return [whole_words(text, spans) for text, spans in zip(texts, found, strict=True)]
 
 
 def load_tagger(model_dir: Path) -> Callable[[str], list[Span]]:
