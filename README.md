@@ -8,6 +8,16 @@ Built with Python 3.13, PyTorch and Hugging Face Transformers (a fine-tuned XLM-
 
 I compared the name detection with Presidio (using its Greek spaCy model) and with a local LLM, qwen3:4b-instruct run through Ollama and asked to list the names in each sentence, all on real Greek text. A hit only counts if the detector marks exactly the right span. A wrong hit is a span that isn't a labelled name.
 
+### WikiANN + elNER test sets
+
+2000 sentences from each, Wikipedia and news, with 1906 names between them. I trained the tagger on the training splits of both.
+
+| | Names found (of 1906) | Wrong hits |
+| --- | --- | --- |
+| Presidio | 1436 | 450 |
+| qwen3:4b-instruct | 1329 | 534 |
+| greek-pii-redactor | 1823 | 115 |
+
 ### Universal NER, which the tagger didn't train on
 
 The Greek part of Universal NER: 2521 sentences with 509 names.
@@ -19,16 +29,6 @@ The Greek part of Universal NER: 2521 sentences with 509 names.
 | greek-pii-redactor | 466 | 43 |
 
 greek-pii-redactor finds 92% of the names, Presidio and the LLM 73%. Presidio's Greek model was trained on the treebank these sentences come from, though its name labels came from another corpus.
-
-### WikiANN + elNER test sets
-
-2000 sentences from each, Wikipedia and news, with 1906 names between them. I trained the tagger on the training splits of both.
-
-| | Names found (of 1906) | Wrong hits |
-| --- | --- | --- |
-| Presidio | 1436 | 450 |
-| qwen3:4b-instruct | 1329 | 534 |
-| greek-pii-redactor | 1823 | 115 |
 
 ### Speed
 
