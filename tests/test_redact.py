@@ -159,6 +159,20 @@ def test_overlap_keeps_ids_and_hides_the_rest_of_the_name(text: str, expected: s
                 ("Το βιβλίο της [PERSON_1].", "Το βιβλίο της Ελένης."),
             ]
         ],
+        # After a word that is no article, title or greeting, a name that ends like a nominative
+        # is one; «υπουργό Γιάννη» doesn't, so the later Γιάννης is used.
+        (
+            "Ήρθε ο καθηγητής Νίκος Παπαδόπουλος.",
+            ("Νίκος Παπαδόπουλος",),
+            "Το βιβλίο του [PERSON_1].",
+            "Το βιβλίο του Νίκου Παπαδοπούλου.",
+        ),
+        (
+            "Είδα τον υπουργό Γιάννη. Μετά μίλησε και Γιάννης.",
+            ("Γιάννη", "Γιάννης"),
+            "Ο [PERSON_1] ήρθε.",
+            "Ο Γιάννης ήρθε.",
+        ),
         # A token without accents or in capitals gets its accent from a list of names, or tries each
         # position if unlisted, and its output is written back the way it was seen. An unlisted -ος
         # first name takes the vocative -ο (Ζβορκο, not Ζβορκέ) unless a seen form with an accent
