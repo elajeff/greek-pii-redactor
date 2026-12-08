@@ -31,6 +31,8 @@ Model = "https://huggingface.co/elajeff/greek-pii-redactor-ner"
 # Development and evaluation tools stay pinned so results reproduce.
 dev = ["pytest==9.2.0", "ruff==0.17.6", "build==1.3.0", "twine==6.2.0", "greek-pii-redactor[serve,names]"]
 eval = [
+    "onnx==1.23.2",
+    "onnxruntime==1.32.0",
     "presidio-analyzer==2.2.366",
     "pyarrow==26.0.1",
     "spacy==3.8.18",
