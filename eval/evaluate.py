@@ -25,8 +25,9 @@ Data (in --data-dir, default data/), created by:
 
 Only person names are kept from the real datasets, so only PERSON is scored on them. A file with
 more than SAMPLE_SIZE (records.py) sentences is sampled down to that, except Universal NER, which
-is scored whole. The synthetic sentences also get a table of every kind for the Greek ones and
-one for the English ones.
+is scored whole, once as it is and once with its text lowercased, for names written without
+capitals. The synthetic sentences also get a table of every kind for the Greek ones and one for
+the English ones.
 """
 
 import argparse
@@ -170,9 +171,9 @@ def build_detectors(model_dir: Path | None) -> dict[str, Detector]:
 
 def sample_records(file_name: str, records: list[dict]) -> list[dict]:
     """Prints the dataset heading; files above SAMPLE_SIZE records are sampled down to it,
-    except the Universal NER file."""
+    except the Universal NER file and its lowercased copy."""
     heading = f"{file_name}: {len(records)} sentences"
-    if len(records) > SAMPLE_SIZE and file_name != UNER_ALL[0]:
+    if len(records) > SAMPLE_SIZE and not file_name.startswith(UNER_ALL[0]):
         records = fixed_sample(records)
         heading = f"{file_name}: {SAMPLE_SIZE} sentences sampled with seed {SAMPLE_SEED}"
     print(f"\n{heading}")
@@ -225,10 +226,14 @@ def main() -> None:
     if args.model_dir:
         require_model_dir(args.model_dir)
 
-    datasets = [
-        (file_name, kinds, load_records(args.data_dir, file_name, command))
-        for (file_name, command), kinds in DATASETS
-    ]
+    datasets = []
+    for (file_name, command), kinds in DATASETS:
+        records = load_records(args.data_dir, file_name, command)
+        datasets.append((file_name, kinds, records))
+        if file_name == UNER_ALL[0]:
+            # lower() keeps the length of every text in this file, so the spans still fit.
+            lowercased = [{**record, "text": record["text"].lower()} for record in records]
+            datasets.append((f"{file_name} lowercased", kinds, lowercased))
     detectors = build_detectors(args.model_dir)
     llm_names_not_in_text = 0
     if args.ollama_model:

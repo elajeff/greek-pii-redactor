@@ -2,6 +2,8 @@
 
 Removes personal data from Greek and English text before it goes to an LLM, and puts it back in the reply. It finds person names, ΑΦΜ, ΑΜΚΑ, IBAN, phone numbers and emails and swaps them for placeholders like `[PERSON_1]`. Greek names change with the case, so on the way back it writes each name in the case the reply needs.
 
+There's a [demo on Hugging Face](https://huggingface.co/spaces/elajeff/greek-pii-redactor): paste Greek text, redact it, then edit the redacted text like an LLM reply and restore it.
+
 Built with Python 3.13, PyTorch and Hugging Face Transformers (a fine-tuned XLM-RoBERTa finds the names), FastAPI for the proxy and scikit-learn for the name forms. I started it to see whether a small model trained for one language and one task could beat a general tool and a general LLM at it. The comparison is below.
 
 ## How it compares
@@ -28,7 +30,7 @@ The Greek part of Universal NER: 2521 sentences with 509 names.
 | qwen3:4b-instruct | 371 | 245 |
 | greek-pii-redactor | 466 | 43 |
 
-greek-pii-redactor finds 92% of the names, Presidio and the LLM 73%. Presidio's Greek model was trained on the treebank these sentences come from, though its name labels came from another corpus.
+greek-pii-redactor finds 92% of the names, Presidio and the LLM 73%. Presidio's Greek model was trained on the treebank these sentences come from, though its name labels came from another corpus. With all the text lowercased, greek-pii-redactor still finds 466 of the names, with 52 wrong hits, and Presidio 148, with 122.
 
 ### Speed
 
@@ -99,7 +101,7 @@ From the repository root:
 
 ## Limitations
 
-This is a learning project, not a tested privacy tool. Only names and the five ID kinds are replaced: addresses, ID card numbers, dates of birth and the names the tagger misses go to the upstream as they are. Lowercase and all-caps names haven't been tested outside my synthetic sentences. The LLM can rewrite a placeholder, and restore then has nothing to match; in one run through the proxy without the tagger, qwen3:4b-instruct wrote `ΑΦΜ: AFM_1` and the reply came back with `AFM_1` instead of the number. Restore can put a name in the wrong Greek case, and the known cases are listed in [docs/restore.md](https://github.com/elajeff/greek-pii-redactor/blob/main/docs/restore.md#known-limits). The proxy has no streaming and no tools, and training the tagger needs a CUDA GPU.
+This is a learning project, not a tested privacy tool. Only names and the five ID kinds are replaced: addresses, ID card numbers, dates of birth and the names the tagger misses go to the upstream as they are. All-caps names haven't been tested outside my synthetic sentences. Lowercase ones have, but only as the Universal NER sentences lowercased, not as text people wrote that way. The LLM can rewrite a placeholder, and restore then has nothing to match; in one run through the proxy without the tagger, qwen3:4b-instruct wrote `ΑΦΜ: AFM_1` and the reply came back with `AFM_1` instead of the number. Restore can put a name in the wrong Greek case, and the known cases are listed in [docs/restore.md](https://github.com/elajeff/greek-pii-redactor/blob/main/docs/restore.md#known-limits). The proxy has no streaming and no tools, and training the tagger needs a CUDA GPU.
 
 ## License
 
