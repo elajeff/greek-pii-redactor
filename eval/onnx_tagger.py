@@ -1,10 +1,11 @@
 """Scores the PERSON tagger on the CPU as PyTorch, as ONNX and as ONNX with int8 weights.
 
 Exports --model-dir to ONNX in a temporary folder (over 2 GB, so the weights go into separate
-files next to model.onnx), quantises its weights to int8 with ONNX Runtime's dynamic quantisation
-into --out, a model folder --model-dir of the package takes (model_int8.onnx, the tokenizer files
-and config.json), and scores all three on the Universal NER file and the WikiANN el test sample
-evaluate.py uses, PERSON only, with the wall time of each row. Everything runs on the CPU.
+files next to model.onnx) and quantises its weights to int8 with ONNX Runtime's dynamic
+quantisation. --out gets model_int8.onnx, the tokenizer files and config.json, so it can be passed
+to the package as --model-dir. All three models are scored on the Universal NER file and the
+WikiANN el test sample evaluate.py uses, PERSON only, with the wall time of each row. Everything
+runs on the CPU.
 
 Setup: pip install -e ".[eval,tagger]" and download the weights with
     hf download elajeff/greek-pii-redactor-ner --local-dir <weights dir outside the repo>

@@ -14,6 +14,7 @@ from transformers import (
     PreTrainedTokenizerFast,
 )
 
+from greek_pii_redactor import ONNX_FILE
 from greek_pii_redactor.rules import Span, whole_words
 
 LABELS = ("O", "B-PERSON", "I-PERSON")
@@ -26,7 +27,6 @@ WINDOW_OVERLAP = 32
 # A long text has many windows; running them all at once ran out of 12 GB on a 1 MB text.
 # 64 windows of 128 tokens add about 0.4 GB to xlm-roberta-large's 2.2 GB.
 WINDOW_BATCH_SIZE = 64
-ONNX_FILE = "model_int8.onnx"
 
 
 def decode_spans(offsets: list[tuple[int, int]], labels: list[int]) -> list[Span]:

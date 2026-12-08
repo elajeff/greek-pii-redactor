@@ -1,5 +1,6 @@
 import subprocess
 import sys
+from importlib.util import find_spec
 from pathlib import Path
 
 import pytest
@@ -91,3 +92,21 @@ def test_bad_input_is_refused_with_a_message(
     assert "Traceback" not in stderr
     for name, content in files.items():
         assert (tmp_path / name).read_bytes() == content
+
+
+@pytest.mark.skipif(find_spec("transformers") is not None, reason="transformers is installed")
+@pytest.mark.parametrize(
+    "weights_file, extra", [("model.safetensors", "tagger"), ("model_int8.onnx", "onnx")]
+)
+def test_missing_tagger_packages_name_the_extra(
+    tmp_path: Path, weights_file: str, extra: str
+) -> None:
+    (tmp_path / "message.txt").write_bytes(TEXT)
+    (tmp_path / "tagger").mkdir()
+    (tmp_path / "tagger" / weights_file).touch()
+
+    refused = run(tmp_path, "redact", "message.txt", "--model-dir", "tagger")
+
+    assert refused.returncode != 0
+    assert f"greek-pii-redactor[{extra}]" in refused.stderr.decode()
+    assert "Traceback" not in refused.stderr.decode()

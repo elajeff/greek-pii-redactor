@@ -7,6 +7,7 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
+from greek_pii_redactor import ONNX_FILE
 from greek_pii_redactor.names import LEXICON_FILE, MODELS_FILE, Names, load_names
 from greek_pii_redactor.redact import redact, restore
 from greek_pii_redactor.rules import Span
@@ -37,9 +38,15 @@ def load_name_detector(model_dir: Path | None) -> Callable[[str], list[Span]] | 
     # Imported here so commands that don't need names work without the model packages installed.
     # Without torch, importing transformers warns that models won't be available; the ONNX one is.
     os.environ.setdefault("TRANSFORMERS_NO_ADVISORY_WARNINGS", "1")
-    from greek_pii_redactor.tagger import load_tagger
+    try:
+        from greek_pii_redactor.tagger import load_tagger
 
-    return load_tagger(model_dir)
+        return load_tagger(model_dir)
+    except ImportError as error:
+        extra = "onnx" if (model_dir / ONNX_FILE).is_file() else "tagger"
+        raise SystemExit(
+            f"{error.msg}. Install the tagger dependencies: pip install greek-pii-redactor[{extra}]"
+        ) from error
 
 
 def load_names_dir(names_dir: Path | None) -> Names | None:
