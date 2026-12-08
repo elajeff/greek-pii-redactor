@@ -1,5 +1,6 @@
 """Finds ΑΦΜ, ΑΜΚΑ, IBAN, phone numbers and emails with regexes; the first three need a valid
-check digit. Also holds the Span type every detector returns and the merge of overlapping names."""
+check digit. Also holds the Span type every detector returns and the fixes to name spans: widening
+them to whole words and merging the ones that overlap."""
 
 import re
 import string
@@ -35,6 +36,19 @@ def merge_names(names: list[Span]) -> list[Span]:
         else:
             merged.append(name)
     return merged
+
+
+def whole_words(text: str, spans: list[Span]) -> list[Span]:
+    """Name spans that start or end inside a word are widened to the word's letters, then
+    merged."""
+    widened: list[Span] = []
+    for start, end, kind in spans:
+        while start > 0 and text[start - 1].isalpha() and text[start].isalpha():
+            start -= 1
+        while end < len(text) and text[end].isalpha() and text[end - 1].isalpha():
+            end += 1
+        widened.append(Span(start, end, kind))
+    return merge_names(widened)
 
 
 AFM_PATTERN = re.compile(rf"(?<!\d)\d{{{AFM_DIGITS}}}(?!\d)")

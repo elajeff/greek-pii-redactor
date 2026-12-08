@@ -1,7 +1,7 @@
 import pytest
 
 from greek_pii_redactor.redact import redact, restore
-from greek_pii_redactor.rules import Span, find_ids
+from greek_pii_redactor.rules import Span, find_ids, whole_words
 
 
 @pytest.mark.parametrize(
@@ -89,3 +89,17 @@ def test_finds_ids_written_in_other_digits(digits: str) -> None:
 def test_finds_iban_with_fullwidth_letters() -> None:
     text = "IBAN ＧＲ16 0110 1250 0000 0001 2300 695."
     assert find_ids(text) == [Span(5, 38, "IBAN")]
+
+
+@pytest.mark.parametrize(
+    "text, tagged, words",
+    [
+        ("Του Γιώργη.", ["ώργ"], ["Γιώργη"]),
+        ("Η Βεργινίτσα ήρθε.", ["Βερ", "ινίτσα"], ["Βεργινίτσα"]),
+        ("Ο Νίκος Παππάς ήρθε.", ["Νίκος Παππάς"], ["Νίκος Παππάς"]),
+        ("Χρήστης Νίκος2.", ["Νίκ"], ["Νίκος"]),
+    ],
+)
+def test_widens_names_to_whole_words(text: str, tagged: list[str], words: list[str]) -> None:
+    spans = [Span(text.index(part), text.index(part) + len(part), "PERSON") for part in tagged]
+    assert [text[s.start : s.end] for s in whole_words(text, spans)] == words

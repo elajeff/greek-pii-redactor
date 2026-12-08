@@ -43,7 +43,7 @@ The script prints the same table for the 485 English sentences. Presidio runs th
 
 | Rules only | Presidio + spaCy el | qwen3:4b-instruct | XLM-R tagger |
 | --- | --- | --- | --- |
-| finds none | 0.639 / 0.649 | 0.647 / 0.628 | 0.919 / 0.938 |
+| finds none | 0.639 / 0.649 | 0.647 / 0.628 | 0.922 / 0.941 |
 
 ## elNER
 
@@ -59,11 +59,11 @@ The script prints the same table for the 485 English sentences. Presidio runs th
 
 | | Recall |
 | --- | --- |
-| WikiANN names seen in training (364) | 0.964 |
-| WikiANN names not seen (530) | 0.921 |
-| Synthetic, name lowercased | 0.982 |
+| WikiANN names seen in training (364) | 0.967 |
+| WikiANN names not seen (530) | 0.923 |
+| Synthetic, name lowercased | 0.983 |
 | Synthetic, surname alone | 1.000 |
-| Synthetic, article before the name dropped | 0.997 |
+| Synthetic, article before the name dropped | 0.999 |
 
 I picked the model by validation F1, not by these. Earlier test results did steer what I tried, though (training on elNER, lowercasing part of the training sentences), so the tests aren't completely blind.
 

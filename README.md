@@ -12,9 +12,9 @@ I compared the name detection with Presidio (using its Greek spaCy model) and wi
 | --- | --- | --- | --- | --- |
 | Presidio | 1058 | 580 | 328 | 7 s |
 | qwen3:4b-instruct | 1317 | 561 | 306 | 71 min |
-| greek-pii-redactor | 1513 | 839 | 74 | 15 s on the GPU, 178 s on the CPU |
+| greek-pii-redactor | 1513 | 841 | 71 | 15 s on the GPU, 178 s on the CPU |
 
-greek-pii-redactor finds more names than both and makes far fewer wrong hits. On WikiANN it finds 839 of 894 names (94%), Presidio 580 and the LLM 561. On the GPU it takes about twice as long as Presidio, 15 seconds against the LLM's 71 minutes. Without a GPU it's the slow part: about 3 minutes for the same sentences.
+greek-pii-redactor finds more names than both and makes far fewer wrong hits. On WikiANN it finds 841 of 894 names (94%), Presidio 580 and the LLM 561. On the GPU it takes about twice as long as Presidio, 15 seconds against the LLM's 71 minutes. Without a GPU it's the slow part: about 3 minutes for the same sentences.
 
 The synthetic column flatters it: I trained on sentences from the same generator (other names and templates), so WikiANN is the number to trust. The times are averages of three runs on my RTX 5070, except the LLM, which I ran once. Precision, recall and the commands are in [docs/evaluation.md](https://github.com/elajeff/greek-pii-redactor/blob/main/docs/evaluation.md).
 
