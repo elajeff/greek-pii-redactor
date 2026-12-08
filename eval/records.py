@@ -23,6 +23,7 @@ WIKIANN_TEST = ("wikiann_el_test.jsonl", DOWNLOAD_NER)
 ELNER_TRAIN = ("elner_train.jsonl", DOWNLOAD_NER)
 ELNER_VALIDATION = ("elner_validation.jsonl", DOWNLOAD_NER)
 ELNER_TEST = ("elner_test.jsonl", DOWNLOAD_NER)
+UNER_ALL = ("uner_el_all.jsonl", DOWNLOAD_NER)
 SYNTHETIC_TRAIN = (
     "synthetic_train.jsonl",
     "python eval/make_synthetic.py --seed 11 --split train --count 2000",

@@ -37,6 +37,14 @@ The sentences come from my own templates, and the tagger was trained on sentence
 
 The script prints the same table for the 485 English sentences. Presidio runs there with the Greek spaCy model too, so its English row says little about Presidio.
 
+## Universal NER Greek
+
+All 2521 sentences of the Universal NER Greek set, its train, dev and test splits together, with 509 person names. The tagger didn't train on it; one of the sentences is also in the WikiANN validation split, which helped pick the epoch. Presidio's Greek model was trained on UD Greek GDT, the treebank these sentences come from, though its entity labels came from another corpus. Precision / recall:
+
+| Rules only | Presidio + spaCy el | qwen3:4b-instruct | XLM-R tagger |
+| --- | --- | --- | --- |
+| finds none | 0.738 / 0.731 | 0.602 / 0.729 | 0.916 / 0.916 |
+
 ## WikiANN el
 
 2000 sentences of the WikiANN `el` test split, sampled with seed 7, with 894 person names. Precision / recall:
@@ -47,11 +55,11 @@ The script prints the same table for the 485 English sentences. Presidio runs th
 
 ## elNER
 
-2000 sentences of Greek news from the elNER4 test split, sampled with seed 7, with 1012 person names. The tagger was trained on elNER's train split, so this is text of a kind it has seen. I didn't run the LLM here. Precision / recall:
+2000 sentences of Greek news from the elNER4 test split, sampled with seed 7, with 1012 person names. The tagger was trained on elNER's train split, so this is text of a kind it has seen. Precision / recall:
 
-| Rules only | Presidio + spaCy el | XLM-R tagger |
-| --- | --- | --- |
-| finds none | 0.875 / 0.846 | 0.957 / 0.970 |
+| Rules only | Presidio + spaCy el | qwen3:4b-instruct | XLM-R tagger |
+| --- | --- | --- | --- |
+| finds none | 0.875 / 0.846 | 0.771 / 0.759 | 0.957 / 0.970 |
 
 ## Names it hasn't seen
 
@@ -74,6 +82,7 @@ The test JSONL files used here have these SHA-256 checksums:
 | `wikiann_el_test.jsonl` | `59bfe4cc5dd7d5d425eb23c4222c408b9d3e63c636c4290520e4d66a73e9648f` |
 | `synthetic_test.jsonl` | `13a29c4380c0cc4ce0c5b4868976827db645e6bbd87999f8086accd3489e0737` |
 | `elner_test.jsonl` | `a55f70cd3ad73b31b7e88ae456e91a6b417b9a360fbe2fc492ec5fa9efc0e09d` |
+| `uner_el_all.jsonl` | `594944c6a0e8d979fe5bc0f8643244fd1002eb916ec5f0f16fd84359adbb2b1f` |
 
 ## Speed
 
@@ -98,6 +107,7 @@ The tagger gave the same counts on the GPU and on the CPU, and so did the rules 
 | --- | --- | --- |
 | [unimelb-nlp/wikiann](https://huggingface.co/datasets/unimelb-nlp/wikiann) (`el`) | training and testing | unknown; labels are machine-generated from Wikipedia |
 | [nmpartzio/elNER](https://github.com/nmpartzio/elNER) (elNER4) | training and testing | none stated in the repo |
+| [Universal NER Greek](https://github.com/UniversalNER/UNER_Greek_GDT) | testing | none stated in the repo; the [v2 paper](https://arxiv.org/abs/2604.12744) says all annotations are CC BY-SA 4.0, and the text is from [UD_Greek-GDT](https://github.com/UniversalDependencies/UD_Greek-GDT), CC BY-NC-SA 3.0 |
 | Greek Wiktionary, through the [kaikki.org](https://kaikki.org/elwiktionary/rawdata.html) extract | the name forms in `--names-dir`, and checking the inflection rules | Wiktionary text is CC BY-SA 4.0; the kaikki.org page names no other licence |
 | [FacebookAI/xlm-roberta-large](https://huggingface.co/FacebookAI/xlm-roberta-large) | base model of the published tagger | MIT |
 | [FacebookAI/xlm-roberta-base](https://huggingface.co/FacebookAI/xlm-roberta-base) | base model of the older published version and the training script's default | MIT |

@@ -16,15 +16,17 @@ and pass the same directory as --model-dir. Training it with train/train_tagger.
 GPU) is only needed to change its data or seed.
 For the LLM row: install Ollama, run
     ollama pull qwen3:4b-instruct
-and pass --ollama-model qwen3:4b-instruct. On an RTX 5070 that row took about 72 minutes per
-dataset.
+and pass --ollama-model qwen3:4b-instruct. On an RTX 5070 that row took about 71 minutes for the
+2000 WikiANN sentences, 72 for the 2000 elNER ones and 89 for the 2521 Universal NER ones.
 
 Data (in --data-dir, default data/), created by:
     python eval/make_synthetic.py --seed 7 --split test --count 2000
     python eval/download_ner.py
 
-The real datasets only label PERSON, so only PERSON is scored on them. The synthetic sentences
-also get a table of every kind for the Greek ones and one for the English ones.
+Only person names are kept from the real datasets, so only PERSON is scored on them. A file with
+more than SAMPLE_SIZE (records.py) sentences is sampled down to that, except Universal NER, which
+is scored whole. The synthetic sentences also get a table of every kind for the Greek ones and
+one for the English ones.
 """
 
 import argparse
@@ -42,6 +44,7 @@ from records import (
     SAMPLE_SEED,
     SAMPLE_SIZE,
     SYNTHETIC_TEST,
+    UNER_ALL,
     WIKIANN_TEST,
     fixed_sample,
     load_records,
@@ -70,7 +73,12 @@ PRESIDIO_KINDS = {
 }
 
 # (file name, command that creates it), kinds scored
-DATASETS = [(SYNTHETIC_TEST, ALL_KINDS), (WIKIANN_TEST, ("PERSON",)), (ELNER_TEST, ("PERSON",))]
+DATASETS = [
+    (SYNTHETIC_TEST, ALL_KINDS),
+    (UNER_ALL, ("PERSON",)),
+    (WIKIANN_TEST, ("PERSON",)),
+    (ELNER_TEST, ("PERSON",)),
+]
 
 NAME_INSTRUCTION = (
     "List every person's name that appears in the user's text, copied exactly as it is written "
@@ -161,9 +169,10 @@ def build_detectors(model_dir: Path | None) -> dict[str, Detector]:
 
 
 def sample_records(file_name: str, records: list[dict]) -> list[dict]:
-    """Prints the dataset heading; files above SAMPLE_SIZE records are sampled down to it."""
+    """Prints the dataset heading; files above SAMPLE_SIZE records are sampled down to it,
+    except the Universal NER file."""
     heading = f"{file_name}: {len(records)} sentences"
-    if len(records) > SAMPLE_SIZE:
+    if len(records) > SAMPLE_SIZE and file_name != UNER_ALL[0]:
         records = fixed_sample(records)
         heading = f"{file_name}: {SAMPLE_SIZE} sentences sampled with seed {SAMPLE_SEED}"
     print(f"\n{heading}")

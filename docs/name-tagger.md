@@ -37,4 +37,4 @@ The synthetic sentences don't change the WikiANN score and teach the tagger lowe
 
 `eval/tagger_errors.py` also prints the errors split into wrong boundary, missed and extra, with examples, and recall on names seen and not seen in each model's training data, and how many labelled names have characters the tagger did not cover. `eval/label_flags.py` lists WikiANN labels a trained tagger disagrees with, for checking by hand.
 
-`download_ner.py` keeps exact sentence matches in the earliest split.
+Within WikiANN and elNER, `download_ner.py` keeps exact sentence matches in the earliest split.
