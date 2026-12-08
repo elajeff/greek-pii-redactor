@@ -101,6 +101,18 @@ Wall time for the 2000 WikiANN sentences, average of three runs of `eval/evaluat
 
 The single runs behind the averages: Presidio 8.4, 6.5, 7.0 s on the GPU and 7.3, 8.8, 6.6 s on the CPU; the tagger 16.9, 13.6, 14.4 s on the GPU and 180.7, 186.3, 168.2 s on the CPU. Presidio and spaCy run on the CPU in both rows, so the GPU and CPU rows differ for it only by run-to-run noise. Take the times as rough.
 
+## 8-bit ONNX on the CPU
+
+`CUDA_VISIBLE_DEVICES=-1 python eval/onnx_tagger.py --model-dir <tagger> --out <folder>` exports the tagger to ONNX, quantises its weights to 8-bit integers with ONNX Runtime's dynamic quantisation, and scores PyTorch, ONNX and 8-bit ONNX on the CPU, PERSON only. The package itself still runs the PyTorch model.
+
+| | Universal NER P / R | Universal NER time | WikiANN P / R | WikiANN time |
+| --- | --- | --- | --- | --- |
+| PyTorch | 0.916 / 0.916 | 319.4 s | 0.922 / 0.941 | 169.8 s |
+| ONNX | 0.916 / 0.916 | 150.5 s | 0.922 / 0.941 | 78.1 s |
+| ONNX, 8-bit | 0.907 / 0.919 | 49.2 s | 0.923 / 0.946 | 31.1 s |
+
+ONNX on its own gives the same counts as PyTorch in about half the time. The 8-bit model is 5 to 6.5 times faster than PyTorch: on Universal NER it finds 2 more names and makes 5 more wrong hits, on WikiANN it finds 5 more with the same wrong hits. It's one 561 MB file, against 2236 MB for the ONNX model. One run each on a 12-thread CPU, with PyTorch at its default of 6 threads.
+
 ## Repeatability
 
 The tagger gave the same counts on the GPU and on the CPU, and so did the rules and Presidio. Ollama's replies aren't exactly repeatable even at temperature 0 with a fixed seed: over three runs the LLM's true positives on the whole synthetic file went from 1796 to 1801, and on WikiANN from 553 to 561.
