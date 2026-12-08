@@ -17,6 +17,7 @@ from greek_pii_redactor.inflect import (
     gender_of,
     inflect_name,
     is_listed,
+    is_titled_first_name,
     needs_accent,
     nominative,
     strip_accents,
@@ -305,6 +306,21 @@ def written_style(token: str) -> Callable[[str], str]:
     )
 
 
+def read_after_title(
+    name: str, gender: str, case: str, read_back: Callable[[str, str, str, bool], str | None]
+) -> str | None:
+    """The nominative of a lone token seen after a title: read as a first name if that gives one
+    by is_titled_first_name, else as a surname."""
+    # A man's genitive in -ου or -ους is left to the surname reading: it is often a surname that
+    # never changes (Γεωργίου, Χαραλάμπους).
+    plain = strip_accents(name).lower()
+    if not (gender == "M" and case == "genitive" and plain.endswith(("ου", "ους"))):
+        first_name = read_back(name, gender, case, False)
+        if first_name and is_titled_first_name(first_name, gender):
+            return first_name
+    return read_back(name, gender, case, True)
+
+
 def nominative_candidates(
     forms: list[dict[str, str]],
     contexts: list[Context | None],
@@ -323,9 +339,11 @@ def nominative_candidates(
     if gender:
         for form, context in zip(forms, contexts, strict=True):
             if context and context.case != "nominative":
-                lone_surname = context.after_title and len(form["text"].split()) == 1
+                lone_after_title = context.after_title and len(form["text"].split()) == 1
                 found = [
-                    read_back(reading, gender, context.case, lone_surname)
+                    read_after_title(reading, gender, context.case, read_back)
+                    if lone_after_title
+                    else read_back(reading, gender, context.case, False)
                     for reading in accent_readings(form["text"], guess_accents)
                 ]
                 if found and all(found):
@@ -366,7 +384,11 @@ def agreed_form(
     derived = set()
     for nominative_name in readings:
         name_gender = gender or gender_of(nominative_name)
-        lone_surname = after_title and len(nominative_name.split()) == 1
+        lone_surname = (
+            after_title
+            and len(nominative_name.split()) == 1
+            and not is_titled_first_name(nominative_name, name_gender)
+        )
         inflected = name_gender and inflect(nominative_name, name_gender, case, lone_surname)
         if not inflected:
             return None
@@ -389,7 +411,7 @@ def derive_form(
     gender = next(
         (context.gender for context in contexts if context and context.gender), reply_gender
     )
-    # A single token is a surname only if the input had it after a title; a title in the reply
+    # A single token can be a surname only if the input had it after a title; a title in the reply
     # sets the case and gender, not the kind of name.
     after_title = any(context and context.after_title for context in contexts)
     inflect = names.inflect_name if names else inflect_name
