@@ -1,9 +1,12 @@
-"""PERSON tagger: a fine-tuned XLM-R token classifier (see train/train_tagger.py)."""
+"""PERSON tagger: a fine-tuned XLM-R token classifier (see train/train_tagger.py).
+
+Runs the PyTorch weights, or their 8-bit ONNX export (see eval/onnx_tagger.py), which needs no
+torch. torch and onnxruntime are imported where they are used: an install may have only one of them.
+"""
 
 from collections.abc import Callable
 from pathlib import Path
 
-import torch
 from transformers import (
     AutoModelForTokenClassification,
     AutoTokenizer,
@@ -11,6 +14,7 @@ from transformers import (
     PreTrainedTokenizerFast,
 )
 
+from greek_pii_redactor import ONNX_FILE
 from greek_pii_redactor.rules import Span, whole_words
 
 LABELS = ("O", "B-PERSON", "I-PERSON")
@@ -47,9 +51,12 @@ def decode_spans(offsets: list[tuple[int, int]], labels: list[int]) -> list[Span
     return spans
 
 
-def tag_texts(
-    model: PreTrainedModel, tokenizer: PreTrainedTokenizerFast, texts: list[str]
+def tag_windows(
+    tokenizer: PreTrainedTokenizerFast,
+    texts: list[str],
+    label_windows: Callable[[dict], list[list[int]]],
 ) -> list[list[Span]]:
+    """label_windows takes a batch of tokenized windows and returns a label for each token."""
     encoded = tokenizer(
         texts,
         truncation=True,
@@ -58,17 +65,16 @@ def tag_texts(
         return_overflowing_tokens=True,
         return_offsets_mapping=True,
         padding=True,
-        return_tensors="pt",
+        return_tensors="np",
     )
     offsets = encoded.pop("offset_mapping").tolist()
     text_indices = encoded.pop("overflow_to_sample_mapping").tolist()
-    encoded = encoded.to(model.device)
     labels: list[list[int]] = []
-    with torch.no_grad():
-        for first in range(0, len(text_indices), WINDOW_BATCH_SIZE):
-            window_slice = slice(first, first + WINDOW_BATCH_SIZE)
-            batch = {name: tensor[window_slice] for name, tensor in encoded.items()}
-            labels += model(**batch).logits.argmax(dim=-1).tolist()
+    for first in range(0, len(text_indices), WINDOW_BATCH_SIZE):
+        window_slice = slice(first, first + WINDOW_BATCH_SIZE)
+        # numpy 1 makes int32 arrays on Windows, and the ONNX model only takes int64.
+        batch = {name: array[window_slice].astype("int64") for name, array in encoded.items()}
+        labels += label_windows(batch)
 
     found: list[list[Span]] = [[] for _ in texts]
     for text_index, window_offsets, window_labels in zip(
@@ -81,8 +87,45 @@ def tag_texts(
     return [whole_words(text, spans) for text, spans in zip(texts, found, strict=True)]
 
 
+def tag_texts(
+    model: PreTrainedModel, tokenizer: PreTrainedTokenizerFast, texts: list[str]
+) -> list[list[Span]]:
+    import torch
+
+    def label_windows(batch: dict) -> list[list[int]]:
+        tensors = {name: torch.from_numpy(array).to(model.device) for name, array in batch.items()}
+        with torch.no_grad():
+            return model(**tensors).logits.argmax(dim=-1).tolist()
+
+    return tag_windows(tokenizer, texts, label_windows)
+
+
+def load_onnx_tagger(
+    onnx_path: Path, tokenizer: PreTrainedTokenizerFast
+) -> Callable[[str], list[Span]]:
+    from onnxruntime import InferenceSession
+
+    session = InferenceSession(onnx_path, providers=["CPUExecutionProvider"])
+
+    def label_windows(batch: dict) -> list[list[int]]:
+        (logits,) = session.run(None, batch)
+        return logits.argmax(axis=-1).tolist()
+
+    def tag(text: str) -> list[Span]:
+        return tag_windows(tokenizer, [text], label_windows)[0]
+
+    return tag
+
+
 def load_tagger(model_dir: Path) -> Callable[[str], list[Span]]:
+    """A folder with ONNX_FILE runs on ONNX Runtime; any other is loaded as PyTorch weights."""
     tokenizer = AutoTokenizer.from_pretrained(model_dir)
+    onnx_path = model_dir / ONNX_FILE
+    if onnx_path.is_file():
+        return load_onnx_tagger(onnx_path, tokenizer)
+
+    import torch
+
     model = AutoModelForTokenClassification.from_pretrained(model_dir)
     model.to("cuda" if torch.cuda.is_available() else "cpu").eval()
 
