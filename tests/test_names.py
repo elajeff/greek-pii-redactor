@@ -1,6 +1,6 @@
 import pytest
 
-from greek_pii_redactor.names import apply_edit, derive_edit
+from greek_pii_redactor.names import Names, apply_edit, derive_edit
 
 
 @pytest.mark.parametrize(
@@ -21,3 +21,8 @@ def test_edit_gives_the_form_back(
 ) -> None:
     assert derive_edit(source, target, first_name) == edit
     assert apply_edit(source, edit, first_name) == target
+
+
+def test_a_one_syllable_word_is_not_read_back_by_the_classifier() -> None:
+    # With no models, asking the classifier raises KeyError.
+    assert Names([], models={}).nominative("του", "M", "genitive", surname_only=True) is None
