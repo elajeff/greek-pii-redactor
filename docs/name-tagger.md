@@ -28,10 +28,10 @@ I trained three seeds each of xlm-roberta-base (learning rate 3e-5, the best of 
 
 | | WikiANN + synthetic | WikiANN only |
 | --- | --- | --- |
-| WikiANN F1 | 0.914 (0.005) | 0.915 (0.003) |
-| Recall, lowercased name | 0.769 (0.043) | 0.327 (0.036) |
-| Recall, surname alone | 0.956 (0.043) | 0.493 (0.105) |
-| Recall, no article | 1.000 (0.001) | 0.824 (0.021) |
+| WikiANN F1 | 0.919 (0.004) | 0.918 (0.003) |
+| Recall, lowercased name | 0.782 (0.043) | 0.374 (0.027) |
+| Recall, surname alone | 0.963 (0.038) | 0.541 (0.088) |
+| Recall, no article | 1.000 (0.000) | 0.829 (0.020) |
 
 The synthetic sentences don't change the WikiANN score and teach the tagger lowercase names and surnames on their own. The probes are edits of the generator's own sentences, so they likely favour the tagger trained on the generator's sentences.
 
