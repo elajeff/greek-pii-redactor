@@ -47,7 +47,7 @@ LONE_FEMALE_FIRST_ENDINGS = ("α", "ω", "ώ")
 FEMALE_GENITIVE_ENDINGS = ("ας", "άς", "ης", "ής", "ως", "ώς")
 # No male surname in the Faker lists ends in one of these letters.
 FOREIGN_FINAL_LETTERS = "βγδζθκλμξπρτφχψιί"
-GREEK_MALE_FIRST_ENDINGS = ("ος", "ός", "ης", "ής", "ας", "άς")
+GREEK_MALE_FIRST_ENDINGS = ("ς", "ων", "ών")
 
 UNACCENTED_VOWELS = "αεηιουωΑΕΗΙΟΥΩϊϋ"
 ACCENTED_VOWELS = "άέήίόύώΆΈΉΊΌΎΏΐΰ"
@@ -322,6 +322,7 @@ def ends_like_no_greek_surname(token: str) -> bool:
     """Whether a token of three letters or more ends in one of FOREIGN_FINAL_LETTERS, in ς after
     a consonant, or in ν other than the -ων of a word of two or more syllables."""
     word = token.lower()
+    # Initials and two-letter words are not judged, so Λι does not count as foreign.
     if len(word) < 3:
         return False
     if word.endswith("ς"):
@@ -333,12 +334,16 @@ def ends_like_no_greek_surname(token: str) -> bool:
 
 def is_foreign_name(name: str) -> bool:
     """Whether a man's nominative is left as it is in every case: two or more tokens, the last
-    ending like no Greek surname and the first not like a Greek first name."""
+    ending like no Greek surname, and the first ending so too or in none of
+    GREEK_MALE_FIRST_ENDINGS."""
     tokens = name.lower().split()
     return (
         len(tokens) > 1
         and ends_like_no_greek_surname(tokens[-1])
-        and not tokens[0].endswith(GREEK_MALE_FIRST_ENDINGS)
+        and (
+            ends_like_no_greek_surname(tokens[0])
+            or not tokens[0].endswith(GREEK_MALE_FIRST_ENDINGS)
+        )
     )
 
 

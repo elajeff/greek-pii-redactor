@@ -345,9 +345,8 @@ def nominative_candidates(
                 # A man's name with both ends foreign (Χάρι Κέρι) is its own nominative.
                 if (
                     gender == "M"
-                    and len(tokens) > 1
+                    and is_foreign_name(form["text"])
                     and ends_like_no_greek_surname(tokens[0])
-                    and ends_like_no_greek_surname(tokens[-1])
                 ):
                     yield form["text"], accent_readings(form["text"], guess_accents)
                     continue
