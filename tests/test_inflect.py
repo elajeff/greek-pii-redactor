@@ -72,9 +72,14 @@ def test_inflect_name(name: str, gender: str, case: str, surname_only: bool, exp
         ("Μαρίας Γεωργίου", "F", "genitive", False, "Μαρία Γεωργίου"),
         ("Μαντώς", "F", "genitive", False, "Μαντώ"),
         ("Ραϊπούλου", "M", "genitive", True, "Ραΐπουλος"),
-        # Κωνσταντίνος or Αλέξανδρος: the accent of the nominative is unknown.
-        ("Κωνσταντίνου", "M", "genitive", False, None),
-        # A surname in -ου that never changes, or the genitive of a name in -ος (Βλάχου).
+        # The endings don't show where the accent was, so these are looked up in the Faker lists.
+        ("Κωνσταντίνου", "M", "genitive", False, "Κωνσταντίνος"),
+        ("Βενιζέλου", "M", "genitive", False, "Βενιζέλος"),
+        ("Αγγέλου", "M", "genitive", False, "Άγγελος"),
+        ("Ζβόρκανου", "M", "genitive", False, None),
+        # A surname is looked up among surnames only, not read as the first name Γεώργιος.
+        ("Γιάννη Γεωργίου", "M", "genitive", False, None),
+        # A surname in -ου that never changes; Αντώνιος is listed as a first name only.
         ("Αντωνίου", "M", "genitive", True, None),
         # No -ς, so this is not a genitive form.
         ("Ελένη", "F", "genitive", False, None),

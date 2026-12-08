@@ -239,10 +239,42 @@ def male_genitive_nominative(token: str, first_name: bool) -> str | None:
     return None
 
 
+@cache
+def listed_by_genitive(first_name: bool) -> dict[str, set[str]]:
+    """Lowercase genitive, with the accent moved (Αγγέλου) or kept (Άγγελου) -> the Faker el_GR
+    male names in -ος it can come from. A first name is looked up among first names and surnames, a
+    surname among surnames only: the surname Γεωργίου is not the genitive of Γεώργιος."""
+    from faker.providers.person import el_GR  # slow to import, as in accents_by_plain_form
+
+    lists = [(el_GR.Provider.last_names_male, False)]
+    if first_name:
+        lists.append((el_GR.Provider.first_names_male, True))
+    by_genitive: dict[str, set[str]] = {}
+    for listed, as_first_name in lists:
+        for name in set(listed) - EXCLUDED_NAMES:
+            if name.endswith("ος"):
+                moved = inflect_male(name, "genitive", as_first_name)
+                for genitive in (moved, name[:-2] + "ου"):
+                    by_genitive.setdefault(genitive.lower(), set()).add(name)
+    return by_genitive
+
+
+def listed_genitive_nominative(token: str, first_name: bool) -> str | None:
+    names = listed_by_genitive(first_name).get(token.lower(), set())
+    if len(names) != 1:
+        return None
+    (name,) = names
+    # As listed after a capital, whose first letter can carry the accent (Αγγέλου, Άγγελος).
+    return name if token[0].isupper() else name.lower()
+
+
 def male_nominative(token: str, case: str, first_name: bool) -> str | None:
     """case is genitive, accusative or vocative."""
     if case == "genitive":
-        return male_genitive_nominative(token, first_name)
+        found = male_genitive_nominative(token, first_name)
+        if found is None and token.endswith("ου"):
+            return listed_genitive_nominative(token, first_name)
+        return found
     if token.endswith("ου") and not first_name:
         return token
     if case == "accusative" and token.endswith("ωνα"):
