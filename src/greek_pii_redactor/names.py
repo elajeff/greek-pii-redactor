@@ -308,8 +308,8 @@ class Names:
         """The rules' nominative if it is a known name, one of known_names (Γιαννακέα:
         Γιαννακέας), else predict_nominative's when it is at least READ_BACK_THRESHOLD sure, else
         the rules'. A predicted name that is not known gives way to the one known name spelt like
-        it without accents whose form in this case by the rules is the given form (Ανδρονίκου:
-        Ανδρόνικος, not Ανδρονίκος)."""
+        it without accents whose form in this case by the rules is the given form (Φιλαρέτου:
+        Φιλάρετος, not Φιλαρέτος)."""
         surname_only = role == "surname"
         rules = nominative(form, gender, case, surname_only=surname_only)
         if rules is not None and rules in self.known_names(rules, role, gender):
