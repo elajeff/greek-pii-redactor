@@ -45,6 +45,12 @@ All 2521 sentences of the Universal NER Greek set, its train, dev and test split
 | --- | --- | --- | --- |
 | finds none | 0.738 / 0.731 | 0.602 / 0.729 | 0.916 / 0.916 |
 
+The script scores the same sentences again with all their text lowercased and the same spans, so none of the 509 names has a capital letter. A quarter of the tagger's training sentences are lowercased each epoch. I didn't run the LLM on this copy. Precision / recall:
+
+| Rules only | Presidio + spaCy el | qwen3:4b-instruct | XLM-R tagger |
+| --- | --- | --- | --- |
+| finds none | 0.548 / 0.291 | not run | 0.900 / 0.916 |
+
 ## WikiANN el
 
 2000 sentences of the WikiANN `el` test split, sampled with seed 7, with 894 person names. Precision / recall:
