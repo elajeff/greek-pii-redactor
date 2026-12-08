@@ -10,11 +10,11 @@ I compared the name detection with Presidio (using its Greek spaCy model) and wi
 
 | | Names found, synthetic (of 1515) | Names found, WikiANN (of 894) | Wrong hits, WikiANN | Time for 2000 WikiANN sentences |
 | --- | --- | --- | --- | --- |
-| Presidio | 1058 | 580 | 328 | 8 s |
+| Presidio | 1058 | 580 | 328 | 7 s |
 | qwen3:4b-instruct | 1317 | 561 | 306 | 71 min |
-| greek-pii-redactor | 1496 | 833 | 83 | 14 s on the GPU, 74 s on the CPU |
+| greek-pii-redactor | 1513 | 839 | 74 | 15 s on the GPU, 178 s on the CPU |
 
-greek-pii-redactor finds more names than both and makes far fewer wrong hits. On WikiANN it finds 833 of 894 names (93%), Presidio 580 and the LLM 561. It takes a few seconds longer than Presidio, and 14 seconds against the LLM's 71 minutes.
+greek-pii-redactor finds more names than both and makes far fewer wrong hits. On WikiANN it finds 839 of 894 names (94%), Presidio 580 and the LLM 561. On the GPU it takes about twice as long as Presidio, 15 seconds against the LLM's 71 minutes. Without a GPU it's the slow part: about 3 minutes for the same sentences.
 
 The synthetic column flatters it: I trained on sentences from the same generator (other names and templates), so WikiANN is the number to trust. The times are averages of three runs on my RTX 5070, except the LLM, which I ran once. Precision, recall and the commands are in [docs/evaluation.md](https://github.com/elajeff/greek-pii-redactor/blob/main/docs/evaluation.md).
 
@@ -50,7 +50,7 @@ reply = client.chat.completions.create(
 print(reply.choices[0].message.content)
 ```
 
-The key is passed on to the upstream as the `Authorization` header; Ollama ignores it, a hosted provider needs its real key there. Started like this, the proxy only replaces IDs. To replace names too, install the `tagger` extra (torch and transformers), download the [name tagger](https://huggingface.co/elajeff/greek-pii-redactor-ner) with `hf download elajeff/greek-pii-redactor-ner --local-dir tagger`, and add `--model-dir tagger`. With it, the upstream gets `Γράψε ένα σύντομο ευχαριστήριο email προς τον [PERSON_1] (ΑΦΜ [AFM_1]).` and the name and ΑΦΜ are put back in the reply.
+The key is passed on to the upstream as the `Authorization` header; Ollama ignores it, a hosted provider needs its real key there. Started like this, the proxy only replaces IDs. To replace names too, install the `tagger` extra (torch and transformers), download the [name tagger](https://huggingface.co/elajeff/greek-pii-redactor-ner) with `hf download elajeff/greek-pii-redactor-ner --local-dir tagger`, and add `--model-dir tagger`. The tagger is a 2.1 GB download; its model page also has the command for the older 1.1 GB version, which is faster on a CPU and finds fewer names. With it, the upstream gets `Γράψε ένα σύντομο ευχαριστήριο email προς τον [PERSON_1] (ΑΦΜ [AFM_1]).` and the name and ΑΦΜ are put back in the reply.
 
 To work on the code instead, clone the repository and install it with `pip install -e ".[serve]"` from its root.
 
@@ -83,7 +83,7 @@ From the repository root:
 
 ## Limitations
 
-This is a learning project, not a tested privacy tool. Only names and the five ID kinds are replaced: addresses, ID card numbers, dates of birth and the names the tagger misses go to the upstream as they are. Lowercase and all-caps names are the tagger's weak spots. The LLM can rewrite a placeholder, and restore then has nothing to match; in one run through the proxy without the tagger, qwen3:4b-instruct wrote `ΑΦΜ: AFM_1` and the reply came back with `AFM_1` instead of the number. Restore can put a name in the wrong Greek case, and the known cases are listed in [docs/restore.md](https://github.com/elajeff/greek-pii-redactor/blob/main/docs/restore.md#known-limits). The proxy has no streaming and no tools, and training the tagger needs a CUDA GPU.
+This is a learning project, not a tested privacy tool. Only names and the five ID kinds are replaced: addresses, ID card numbers, dates of birth and the names the tagger misses go to the upstream as they are. Lowercase and all-caps names haven't been tested outside my synthetic sentences. The LLM can rewrite a placeholder, and restore then has nothing to match; in one run through the proxy without the tagger, qwen3:4b-instruct wrote `ΑΦΜ: AFM_1` and the reply came back with `AFM_1` instead of the number. Restore can put a name in the wrong Greek case, and the known cases are listed in [docs/restore.md](https://github.com/elajeff/greek-pii-redactor/blob/main/docs/restore.md#known-limits). The proxy has no streaming and no tools, and training the tagger needs a CUDA GPU.
 
 ## License
 

@@ -1,6 +1,6 @@
 # Evaluation
 
-Exact-span precision and recall: a span counts only if start, end and kind all match. Every number here comes from the script named with it, run on my machine (RTX 5070). The tagger is the one trained with `train/train_tagger.py --without-elner --lowercase-share 0 --seed 1` on WikiANN plus the synthetic train file (`eval/make_synthetic.py --seed 11 --split train --count 2000`).
+Exact-span precision and recall: a span counts only if start, end and kind all match. Every number here comes from the script named with it, run on my machine (RTX 5070). The tagger is the published one: xlm-roberta-large trained with `train/train_tagger.py --base-model FacebookAI/xlm-roberta-large --grad-accumulation 4 --learning-rate 1e-5 --seed 3` on WikiANN, elNER and the synthetic train file (`eval/make_synthetic.py --seed 11 --split train --count 2000`).
 
 ## Detectors
 
@@ -26,7 +26,7 @@ Exact-span precision and recall: a span counts only if start, end and kind all m
 
 | Kind | Rules only | Presidio + spaCy el | qwen3:4b-instruct + rules | XLM-R tagger + rules |
 | --- | --- | --- | --- | --- |
-| Names (1515) | finds none | 0.986 / 0.698 | 0.981 / 0.869 | 1.000 / 0.987 |
+| Names (1515) | finds none | 0.986 / 0.698 | 0.981 / 0.869 | 1.000 / 0.999 |
 | ΑΦΜ (232) | 1.000 / 1.000 | finds none | 1.000 / 1.000 | 1.000 / 1.000 |
 | ΑΜΚΑ (270) | 1.000 / 1.000 | finds none | 1.000 / 1.000 | 1.000 / 1.000 |
 | IBAN (483) | 1.000 / 1.000 | 1.000 / 1.000 | 1.000 / 1.000 | 1.000 / 1.000 |
@@ -43,16 +43,37 @@ The script prints the same table for the 485 English sentences. Presidio runs th
 
 | Rules only | Presidio + spaCy el | qwen3:4b-instruct | XLM-R tagger |
 | --- | --- | --- | --- |
-| finds none | 0.639 / 0.649 | 0.647 / 0.628 | 0.909 / 0.932 |
+| finds none | 0.639 / 0.649 | 0.647 / 0.628 | 0.919 / 0.938 |
 
-The published model picked its best epoch using a validation file with 2,574 of 10,000 sentences also present in training. The benchmark test file excluded exact matches with either split. Names can still recur in different sentences.
+## elNER
 
-`download_ner.py` now removes training sentences from validation as well. This changes the validation data for future training. To repeat the table with the published model, use the test command above. The WikiANN and synthetic test JSONL files used here have these SHA-256 checksums:
+2000 sentences of Greek news from the elNER4 test split, sampled with seed 7, with 1012 person names. The tagger was trained on elNER's train split, so this is text of a kind it has seen. I didn't run the LLM here. Precision / recall:
+
+| Rules only | Presidio + spaCy el | XLM-R tagger |
+| --- | --- | --- |
+| finds none | 0.875 / 0.846 | 0.957 / 0.970 |
+
+## Names it hasn't seen
+
+`eval/tagger_errors.py --model-dir <tagger>` splits the WikiANN test names by whether their text is in the training data, and edits the Greek names in the synthetic test file. Names can recur between splits even though exact sentences don't, so the unseen row is the harder one.
+
+| | Recall |
+| --- | --- |
+| WikiANN names seen in training (364) | 0.964 |
+| WikiANN names not seen (530) | 0.921 |
+| Synthetic, name lowercased | 0.982 |
+| Synthetic, surname alone | 1.000 |
+| Synthetic, article before the name dropped | 0.997 |
+
+I picked the model by validation F1, not by these. Earlier test results did steer what I tried, though (training on elNER, lowercasing part of the training sentences), so the tests aren't completely blind.
+
+The test JSONL files used here have these SHA-256 checksums:
 
 | File | SHA-256 |
 | --- | --- |
 | `wikiann_el_test.jsonl` | `59bfe4cc5dd7d5d425eb23c4222c408b9d3e63c636c4290520e4d66a73e9648f` |
 | `synthetic_test.jsonl` | `13a29c4380c0cc4ce0c5b4868976827db645e6bbd87999f8086accd3489e0737` |
+| `elner_test.jsonl` | `a55f70cd3ad73b31b7e88ae456e91a6b417b9a360fbe2fc492ec5fa9efc0e09d` |
 
 ## Speed
 
@@ -60,10 +81,10 @@ Wall time for the 2000 WikiANN sentences, average of three runs of `eval/evaluat
 
 | | Rules only | Presidio + spaCy el | qwen3:4b-instruct | XLM-R tagger |
 | --- | --- | --- | --- | --- |
-| GPU | 0.0 s | 7.9 s | 4260.2 s | 13.5 s |
-| CPU | 0.0 s | 9.0 s | not run | 74.0 s |
+| GPU | 0.0 s | 7.3 s | 4260.2 s | 15.0 s |
+| CPU | 0.0 s | 7.6 s | not run | 178.4 s |
 
-The single runs behind the averages: Presidio 8.2, 7.7, 7.7 s on the GPU and 8.2, 8.5, 10.3 s on the CPU; the tagger 10.1, 20.7, 9.7 s on the GPU and 75.6, 77.0, 69.5 s on the CPU. Presidio and spaCy run on the CPU in both rows, so the GPU and CPU rows differ for it only by run-to-run noise. One tagger run on the GPU took twice as long as the other two and I haven't found why, so take the times as rough.
+The single runs behind the averages: Presidio 8.4, 6.5, 7.0 s on the GPU and 7.3, 8.8, 6.6 s on the CPU; the tagger 16.9, 13.6, 14.4 s on the GPU and 180.7, 186.3, 168.2 s on the CPU. Presidio and spaCy run on the CPU in both rows, so the GPU and CPU rows differ for it only by run-to-run noise. Take the times as rough.
 
 ## Repeatability
 
@@ -78,8 +99,9 @@ The tagger gave the same counts on the GPU and on the CPU, and so did the rules 
 | [unimelb-nlp/wikiann](https://huggingface.co/datasets/unimelb-nlp/wikiann) (`el`) | training and testing | unknown; labels are machine-generated from Wikipedia |
 | [nmpartzio/elNER](https://github.com/nmpartzio/elNER) (elNER4) | training and testing | none stated in the repo |
 | Greek Wiktionary, through the [kaikki.org](https://kaikki.org/elwiktionary/rawdata.html) extract | the name forms in `--names-dir`, and checking the inflection rules | Wiktionary text is CC BY-SA 4.0; the kaikki.org page names no other licence |
-| [FacebookAI/xlm-roberta-base](https://huggingface.co/FacebookAI/xlm-roberta-base) | base model of the tagger | MIT |
-| [elajeff/greek-pii-redactor-ner](https://huggingface.co/elajeff/greek-pii-redactor-ner) | the published tagger | MIT, set by me; its WikiANN training data has no known licence |
+| [FacebookAI/xlm-roberta-large](https://huggingface.co/FacebookAI/xlm-roberta-large) | base model of the published tagger | MIT |
+| [FacebookAI/xlm-roberta-base](https://huggingface.co/FacebookAI/xlm-roberta-base) | base model of the older published version and the training script's default | MIT |
+| [elajeff/greek-pii-redactor-ner](https://huggingface.co/elajeff/greek-pii-redactor-ner) | the published tagger | MIT, set by me; WikiANN's licence is unknown and elNER states none |
 | [el_core_news_lg](https://spacy.io/models/el#el_core_news_lg) | the Presidio baseline | CC BY-NC-SA 3.0 |
 | [qwen3:4b-instruct](https://ollama.com/library/qwen3) | the LLM baseline and placeholder survival | Apache 2.0 |
 
