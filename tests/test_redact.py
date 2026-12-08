@@ -340,6 +340,13 @@ def test_restore_of_a_lone_name_after_a_title(
             "Ο κύριος [PERSON_1] ήρθε.",
             "Ο κύριος Σακελλαρίου ήρθε.",
         ),
+        # After a title, a surname in -ους is not read as the genitive of the first name.
+        (
+            "Το σπίτι του κυρίου Χαραλάμπους.",
+            "Χαραλάμπους",
+            "Ο κύριος [PERSON_1] ήρθε.",
+            "Ο κύριος Χαραλάμπους ήρθε.",
+        ),
         # Not in the lexicon: the rules' Γιαννακέας is a Faker surname, so no classifier is needed.
         (
             "Καλημέρα, κύριε Γιάννη Γιαννακέα.",
@@ -377,6 +384,22 @@ def test_restore_takes_the_forms_from_the_names_lexicon(
                 "genitive": ["Σακελλάριου", "Σακελλαρίου"],
                 "accusative": ["Σακελλάριο"],
                 "vocative": ["Σακελλάριε"],
+            },
+            {
+                "word": "Χαράλαμπος",
+                "role": "first",
+                "gender": "M",
+                "genitive": ["Χαραλάμπους"],
+                "accusative": ["Χαράλαμπο"],
+                "vocative": ["Χαράλαμπε"],
+            },
+            {
+                "word": "Χαραλάμπους",
+                "role": "surname",
+                "gender": "M",
+                "genitive": ["Χαραλάμπους"],
+                "accusative": ["Χαραλάμπους"],
+                "vocative": ["Χαραλάμπους"],
             },
         ],
         models={},

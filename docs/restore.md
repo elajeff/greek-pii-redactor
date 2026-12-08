@@ -41,7 +41,6 @@ A placeholder that isn't in the mapping (the LLM made it up, or the CLI got the 
 
 - Restore builds the case a reply needs from the forms seen in the input and the rules in `inflect.py`, so the Greek can still be wrong where the rules can't tell:
   - A seen genitive in -ου gives the nominative by rule for -όπουλου/-οπούλου and, for a first name, for 2 syllables (Νίκου), -ίου (Γεωργίου) and -αίου (Ματθαίου). Any other is looked up in Faker's male names in -ος: a first name among first names and surnames, a surname among surnames only, so that «Γιάννη Γεωργίου» keeps its surname. A surname that isn't in that list stays genitive («κυρίου Βενιζέλου»), and so does an unlisted first name.
-  - A man's genitive in -ου after a title is not read as a first name, because it is often a surname that never changes (Γεωργίου), so «του κυρίου Νίκου» stays genitive.
   - The folk first names Σπήλιος and Στέλλιος are read as learned.
   - A lone female name in -η, -ή or -ά that Faker doesn't list as a first name only is left as it is.
   - Surname-first order (Παπαδοπούλου Μαρία).
@@ -56,7 +55,6 @@ Each token's forms come from the Wiktionary lexicon, or for a name not in it fro
 
 A form not in the lexicon is read back by the rules when they give a known name, one in the lexicon or in Faker's el_GR lists («κύριε Γιαννακέα» gives «Ο κύριος Γιαννακέας»). Otherwise the classifier reads it back when it is at least `READ_BACK_THRESHOLD` (in `names.py`) sure, and the rules when it is less sure («κύριε Ζβορκέα» gives «Ο κύριος Ζβορκέας»). A one-syllable word, such as the «του» in «Ιωάννη του Θεολόγου», is always left to the rules. A name from the classifier that is not known gives way to a known name spelt the same without accents whose form by the rules is the one seen: «του Φιλαρέτου» gives «Ο Φιλάρετος», not Φιλαρέτος.
 
-- A man's surname in -ους that the lexicon has as a first name's genitive is read as that first name after a title: «του κυρίου Χαραλάμπους» gives «Ο κύριος Χαράλαμπος».
 - A surname in -ός that is not in the lexicon, where its -ούς twin is, has its genitive -ού read back as the twin. With the `--holdout 0.1 --seed 7` build, Ντουρουντού gives Ντουρουντούς; the `--holdout 0` build lists both, so the rules' Ντουρουντός is used.
 - A male surname in -ου that neither the lexicon nor Faker knows, and that the rules can't read back, can be given a misspelt nominative by the classifier when it is at least `READ_BACK_THRESHOLD` sure. With the `--holdout 0.1 --seed 7` build, «του κυρίου Χατζηκοκκίνου» gives «Ο κύριος Χατζηκοκκίνος»; the `--holdout 0` build lists the name, so it gives «Ο κύριος Χατζηκόκκινος».
 
@@ -66,6 +64,7 @@ A form not in the lexicon is read back by the rules when they give a known name,
 - A word before the placeholder that is not an article, title or greeting, or words between them (του κ. [PERSON_1]), make restore use the first form seen. A number counts as a word.
 - A name the input has after such a word («καθηγητής Νίκος», «και Μαρία») gives a nominative only if its first token ends like one: in -ς for a man, not in -ς for a woman. A genitive in -ς passes for a man's nominative: «ο γιος Κίμωνος» and «τον [PERSON_1]» give «τον Κίμωνο».
 - A name seen after punctuation with no greeting (often a vocative: «Ευχαριστώ, Νίκο Παπαδόπουλε») counts as a nominative and wins over a seen genitive: with «Το σπίτι του Νίκου Παπαδοπούλου.» also seen, «Ο [PERSON_1]» restores as «Ο Νίκο Παπαδόπουλε». After a greeting («Καλημέρα, Νίκο») the case is read as a vocative.
+- A man's genitive in -ου or -ους after a title is never read as a first name, because it is often a surname that never changes (Γεωργίου, Χαραλάμπους). So «του κυρίου Περικλέους» stays genitive, and so does «του κυρίου Νίκου» without a names dir.
 - A man and a woman can still merge when the tokens are identical (Κώστα), and surnames spelled differently (Παπαδόπουλος, Παπαδόπουλλος) are separate people. The rare genitive Γιάννου is not matched with Γιάννης.
 
 How restore reads a name depends on how it was written (the lists are Faker's el_GR names):

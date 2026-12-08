@@ -311,9 +311,10 @@ def read_after_title(
 ) -> str | None:
     """The nominative of a lone token seen after a title: read as a first name if that gives one
     by is_titled_first_name, else as a surname."""
-    # A man's genitive in -ου is left to the surname reading: it is often a surname that never
-    # changes (Γεωργίου, Νικολάου).
-    if not (gender == "M" and case == "genitive" and strip_accents(name).lower().endswith("ου")):
+    # A man's genitive in -ου or -ους is left to the surname reading: it is often a surname that
+    # never changes (Γεωργίου, Χαραλάμπους).
+    plain = strip_accents(name).lower()
+    if not (gender == "M" and case == "genitive" and plain.endswith(("ου", "ους"))):
         first_name = read_back(name, gender, case, False)
         if first_name and is_titled_first_name(first_name, gender):
             return first_name
