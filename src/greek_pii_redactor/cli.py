@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 import sys
 from collections.abc import Callable
 from pathlib import Path
@@ -34,6 +35,8 @@ def load_name_detector(model_dir: Path | None) -> Callable[[str], list[Span]] | 
             f"hf download elajeff/greek-pii-redactor-ner --local-dir {model_dir}"
         )
     # Imported here so commands that don't need names work without the model packages installed.
+    # Without torch, importing transformers warns that models won't be available; the ONNX one is.
+    os.environ.setdefault("TRANSFORMERS_NO_ADVISORY_WARNINGS", "1")
     from greek_pii_redactor.tagger import load_tagger
 
     return load_tagger(model_dir)
