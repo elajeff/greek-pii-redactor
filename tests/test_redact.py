@@ -495,9 +495,23 @@ def test_restore_when_the_reply_dropped_or_invented_placeholders() -> None:
 @pytest.mark.parametrize(
     "reply, expected",
     [
+        ("| PERSON_1 | AFM_1 |", "| Νίκος Παπαδόπουλος | 123456783 |"),
+        ("[Γράψε στον PERSON_1](mailto:x@y.gr)", "[Γράψε στον Νίκο Παπαδόπουλο](mailto:x@y.gr)"),
+    ],
+)
+def test_restore_takes_placeholders_written_without_brackets(reply: str, expected: str) -> None:
+    text = "Ο Νίκος Παπαδόπουλος, ΑΦΜ 123456783, τηλ. 6912345678."
+    _, placeholders = redact(text, find_names("Νίκος Παπαδόπουλος"))
+    assert restore(reply, placeholders) == expected
+
+
+@pytest.mark.parametrize(
+    "reply, expected",
+    [
         ("[1]: //x.gr/?d=[AFM_1]", "[1]: //x.gr/?d=AFM_1"),
         ("WWW.x.gr/?d=[PHONE_1]", "WWW.x.gr/?d=PHONE_1"),
         ("![x](x.gr/?d=[AFM_1])", "![x](x.gr/?d=AFM_1)"),
+        ("![x](x.gr/?d=AFM_1)", "![x](x.gr/?d=AFM_1)"),
         # Only `<` blocks this: browsers drop the tab and load http://x.gr.
         ('<img src="ht&#9;tp:x.gr/?d=[AFM_1]">', '<img src="ht&#9;tp:x.gr/?d=AFM_1">'),
         ("[1]: http:x.gr/?d=[AFM_1]", "[1]: http:x.gr/?d=AFM_1"),

@@ -30,6 +30,11 @@ from greek_pii_redactor.rules import Span, find_ids, merge_names, to_ascii
 
 KINDS = ("PERSON", "AFM", "AMKA", "IBAN", "PHONE", "EMAIL")
 PLACEHOLDER_PATTERN = re.compile(rf"\[({'|'.join(KINDS)})_\d+\]")
+# An LLM sometimes drops the brackets (`| PERSON_1 |` in a markdown table), so restore also
+# takes a bare KIND_N as a whole word. Redact still refuses only the bracketed form: restore
+# writes placeholders back bare, and a chat sends them again in the next turn. A `]` is taken
+# only after a `[`, so the brackets of link text like `[Γράψε στον PERSON_1](...)` stay.
+REPLY_PLACEHOLDER_PATTERN = re.compile(rf"(\[)?\b(({'|'.join(KINDS)})_\d+)\b(?(1)\])")
 
 # A one-letter stem would join unrelated names; Ζωή/Ζωής and Άρης/Άρη have two.
 MIN_STEM = 2
@@ -527,12 +532,12 @@ def restore(reply: str, placeholders: Placeholders, names: Names | None = None) 
         line_start = reply.rfind("\n", 0, match.start()) + 1
         line = html.unescape(reply[line_start : match.start()]).lower().replace("\\", "/")
         in_url = any(marker in line for marker in ("//", "www.", "](", "<", "http:", "https:"))
-        forms = placeholders.get(match.group())
+        forms = placeholders.get(f"[{match.group(2)}]")
         if forms is None or in_url:
             # Brackets off, so the next turn of a chat does not trip redact's placeholder check.
-            return match.group()[1:-1]
-        if match.group(1) == "PERSON":
+            return match.group(2)
+        if match.group(3) == "PERSON":
             return pick_form(forms, word_before(reply, match.start()), names)
         return forms[0]["text"]
 
-    return PLACEHOLDER_PATTERN.sub(original, reply)
+    return REPLY_PLACEHOLDER_PATTERN.sub(original, reply)
