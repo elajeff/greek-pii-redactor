@@ -183,6 +183,15 @@ def read_context(word: str) -> Context | None:
     return None
 
 
+def separating_gender(word: str) -> str | None:
+    """The gender the word before a name gives for telling two people with one surname apart. A
+    bare του or της gives none: it can be a possessive («η σύζυγός του Μαρία Παπαδοπούλου»)."""
+    context = read_context(word)
+    if context is None or (context.case == "genitive" and word not in TITLES):
+        return None
+    return context.gender
+
+
 def names_outside_ids(text: str, names: list[Span], ids: list[Span]) -> list[Span]:
     # IDs keep their own placeholder. The parts of a name outside them still need redaction.
     uncovered = []
@@ -251,12 +260,25 @@ class Redactor:
         position = 0
         for span in spans_to_hide(text, self._detect_names):
             surface = text[span.start : span.end]
+            form = {"text": surface}
             if span.kind == "PERSON":
+                form["article"] = word_before(text, span.start)
+                gender = separating_gender(form["article"])
+                # A woman's surname can be a case of the man's (Παπαδοπούλου, Παπαδάκη, Παππά). When
+                # the word before the name and the word before a seen form give different genders,
+                # they are two people: ο Παπαδόπουλος, η Παπαδοπούλου.
                 placeholder = next(
                     (
                         known
                         for known in self._people
                         if same_person(self.placeholders[known][0]["text"], surface)
+                        and (
+                            gender is None
+                            or all(
+                                separating_gender(seen["article"]) in (None, gender)
+                                for seen in self.placeholders[known]
+                            )
+                        )
                     ),
                     None,
                 )
@@ -271,9 +293,6 @@ class Redactor:
                     self._people.append(placeholder)
                 else:
                     self._ids_by_key[key] = placeholder
-            form = {"text": surface}
-            if span.kind == "PERSON":
-                form["article"] = word_before(text, span.start)
             if form not in self.placeholders[placeholder]:
                 self.placeholders[placeholder].append(form)
             pieces += [text[position : span.start], placeholder]
@@ -289,7 +308,7 @@ def redact(
 ) -> tuple[str, Placeholders]:
     """Raises ValueError if the text already contains a placeholder, which restore would replace.
 
-    Pass the placeholders of an earlier call to share them: the same value gets the same
+    Pass the placeholders of an earlier call to share them: the same person or ID gets the same
     placeholder and new ones continue the numbering. They are extended in place and returned.
     """
     redactor = Redactor(detect_names, placeholders)

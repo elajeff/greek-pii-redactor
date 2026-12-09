@@ -80,6 +80,27 @@ def test_forms_of_one_person_share_a_placeholder(names: tuple[str, ...], people:
     assert len(placeholders) == people
 
 
+def test_a_man_and_a_woman_with_one_surname_are_two_people() -> None:
+    # Παπαδοπούλου is also the man's genitive, so only the words before the names tell them apart.
+    text = "Ο κύριος Παπαδόπουλος και η κυρία Παπαδοπούλου."
+    redacted, placeholders = redact(text, find_names("Παπαδόπουλος", "Παπαδοπούλου"))
+    assert redacted == "Ο κύριος [PERSON_1] και η κυρία [PERSON_2]."
+    reply = "Η κυρία [PERSON_2] και ο κύριος [PERSON_1]."
+    assert restore(reply, placeholders) == "Η κυρία Παπαδοπούλου και ο κύριος Παπαδόπουλος."
+
+
+def test_a_bare_genitive_article_does_not_keep_two_mentions_apart() -> None:
+    # του and της are possessives here, so they can't give the name a gender.
+    text = (
+        "Το σπίτι της συζύγου του Μαρίας Παπαδοπούλου πουλήθηκε. Η Μαρία Παπαδοπούλου μετακόμισε."
+    )
+    redacted, _ = redact(text, find_names("Μαρίας Παπαδοπούλου", "Μαρία Παπαδοπούλου"))
+    assert redacted == "Το σπίτι της συζύγου του [PERSON_1] πουλήθηκε. Η [PERSON_1] μετακόμισε."
+    text = "Ο σύζυγός της κ. Νίκος Παπαδόπουλος ήρθε. Ο κ. Νίκος Παπαδόπουλος έφυγε."
+    redacted, _ = redact(text, find_names("Νίκος Παπαδόπουλος"))
+    assert redacted == "Ο σύζυγός της κ. [PERSON_1] ήρθε. Ο κ. [PERSON_1] έφυγε."
+
+
 @pytest.mark.parametrize(
     "text, expected",
     [

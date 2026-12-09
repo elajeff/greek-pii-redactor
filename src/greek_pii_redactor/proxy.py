@@ -13,7 +13,9 @@ cannot be restored here.
 
 The message texts and the `stop` strings are redacted with one set of placeholders. A stop string
 with the same full name as a message gets the same placeholder, so it still stops the model; a
-part of a name (only the first name) gets a placeholder of its own and never matches.
+part of a name (only the first name) gets a placeholder of its own and never matches. A stop
+string that is only a name has no article, so when the messages use one surname for a man and a
+woman (Παπαδόπουλος, Παπαδοπούλου), either form gets the placeholder of the one named first.
 
 Limits: `model` is forwarded as sent, a model name is not redacted. An error body from the
 upstream is returned as it is, not restored; it can only contain what the upstream received, so it
