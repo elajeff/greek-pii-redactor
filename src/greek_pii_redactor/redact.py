@@ -194,6 +194,15 @@ def names_outside_ids(text: str, names: list[Span], ids: list[Span]) -> list[Spa
     return uncovered
 
 
+def spans_to_hide(text: str, detect_names: Callable[[str], list[Span]] | None) -> list[Span]:
+    """The ID and name spans redact replaces, in text order. None of them overlap."""
+    ids = find_ids(text)
+    detected = detect_names(text) if detect_names else []
+    # Merge overlapping name spans before trimming so neither detection can expose a fragment.
+    names = names_outside_ids(text, merge_names(detected), ids)
+    return sorted(ids + names)
+
+
 class Redactor:
     """Keep one set of placeholders for all text in a request."""
 
@@ -220,14 +229,9 @@ class Redactor:
     def redact(self, text: str) -> str:
         if PLACEHOLDER_PATTERN.search(text):
             raise ValueError("text already contains a placeholder such as [PERSON_1]")
-        ids = find_ids(text)
-        detected = self._detect_names(text) if self._detect_names else []
-        # Merge overlapping name spans before trimming so neither detection can expose a fragment.
-        names = names_outside_ids(text, merge_names(detected), ids)
-
         pieces: list[str] = []
         position = 0
-        for span in sorted(ids + names):
+        for span in spans_to_hide(text, self._detect_names):
             surface = text[span.start : span.end]
             if span.kind == "PERSON":
                 placeholder = next(
