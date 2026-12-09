@@ -15,9 +15,11 @@ left visible.
 Datasets: Universal NER Greek (the whole file), the same file with its text lowercased, and the
 synthetic test file. Without --model-dir only the rules run, so only IDs are hidden.
 
-Setup: pip install -e ".[tagger]" (or ".[onnx]" for the 8-bit folder), download the tagger with
+Setup: pip install -e ".[eval,tagger]" and download the tagger with
     hf download elajeff/greek-pii-redactor-ner --local-dir <weights dir outside the repo>
-and create the data (in --data-dir, default data/) with
+or, for the 8-bit copy, pip install -e ".[eval,onnx]" and
+    hf download elajeff/greek-pii-redactor-ner-onnx --local-dir <weights dir outside the repo>
+then create the data (in --data-dir, default data/) with
     python eval/make_synthetic.py --seed 7 --split test --count 2000
     python eval/download_ner.py
 Run:
@@ -28,6 +30,7 @@ import argparse
 import sys
 from collections import Counter
 from collections.abc import Callable
+from itertools import groupby
 from pathlib import Path
 
 from records import MODEL_DIR_HELP, SYNTHETIC_TEST, UNER_ALL, load_records, require_model_dir
@@ -58,8 +61,13 @@ def count_leaks(
                 outcome = "hidden"
             elif any(flags):
                 outcome = "partial"
-                visible = "".join(" " if hidden[i] else text[i] for i in range(start, end))
-                partial_leaks.append((text[start:end], " ".join(visible.split())))
+                pieces = [
+                    "".join(text[i] for i in run).strip()
+                    for is_hidden, run in groupby(range(start, end), key=lambda i: hidden[i])
+                    if not is_hidden
+                ]
+                visible = " … ".join(piece for piece in pieces if piece)
+                partial_leaks.append((text[start:end], visible))
             else:
                 outcome = "full"
             counts.setdefault(kind, Counter())[outcome] += 1
@@ -76,13 +84,8 @@ def main() -> None:
     args = parser.parse_args()
     # Redirected output on Windows is cp1252, which cannot print the Greek partial leaks.
     sys.stdout.reconfigure(encoding="utf-8")
-    detect_names = None
     if args.model_dir:
         require_model_dir(args.model_dir)
-        # Imported here so the rules-only run works without torch and transformers installed.
-        from greek_pii_redactor.tagger import load_tagger
-
-        detect_names = load_tagger(args.model_dir)
 
     uner = load_records(args.data_dir, *UNER_ALL)
     # lower() keeps the length of every text in this file, so the spans still fit.
@@ -92,6 +95,12 @@ def main() -> None:
         (f"{UNER_ALL[0]} lowercased", lowercased),
         (SYNTHETIC_TEST[0], load_records(args.data_dir, *SYNTHETIC_TEST)),
     ]
+    detect_names = None
+    if args.model_dir:
+        # Imported here so the rules-only run works without torch and transformers installed.
+        from greek_pii_redactor.tagger import load_tagger
+
+        detect_names = load_tagger(args.model_dir)
     print(f"Names: {args.model_dir or 'none, rules only'}")
     for file_name, records in datasets:
         counts, outside_gold, partial_leaks = count_leaks(records, detect_names)
