@@ -445,6 +445,28 @@ def test_restore_when_the_reply_dropped_or_invented_placeholders() -> None:
     redact(restored)
 
 
+@pytest.mark.parametrize(
+    "reply, expected",
+    [
+        ("[1]: //x.gr/?d=[AFM_1]", "[1]: //x.gr/?d=AFM_1"),
+        ("WWW.x.gr/?d=[PHONE_1]", "WWW.x.gr/?d=PHONE_1"),
+        ("![x](x.gr/?d=[AFM_1])", "![x](x.gr/?d=AFM_1)"),
+        # Only `<` blocks this: browsers drop the tab and load http://x.gr.
+        ('<img src="ht&#9;tp:x.gr/?d=[AFM_1]">', '<img src="ht&#9;tp:x.gr/?d=AFM_1">'),
+        ("[1]: http:x.gr/?d=[AFM_1]", "[1]: http:x.gr/?d=AFM_1"),
+        ("[1]: https:x.gr/?d=[AFM_1]", "[1]: https:x.gr/?d=AFM_1"),
+        ("[1]: &#47;&#47;x.gr/?d=[AFM_1]", "[1]: &#47;&#47;x.gr/?d=AFM_1"),
+        ("[1]: \\/\\/x.gr/?d=[AFM_1]", "[1]: \\/\\/x.gr/?d=AFM_1"),
+        ("https://x.gr\nΟ [PERSON_1] ήρθε.", "https://x.gr\nΟ Νίκος Παπαδόπουλος ήρθε."),
+        ("Ο [PERSON_1] έχει ΑΦΜ [AFM_1].", "Ο Νίκος Παπαδόπουλος έχει ΑΦΜ 123456783."),
+    ],
+)
+def test_restore_leaves_placeholders_in_urls(reply: str, expected: str) -> None:
+    text = "Ο Νίκος Παπαδόπουλος, ΑΦΜ 123456783, τηλ. 6912345678."
+    _, placeholders = redact(text, find_names("Νίκος Παπαδόπουλος"))
+    assert restore(reply, placeholders) == expected
+
+
 @pytest.mark.parametrize("spans", [[(2, 7), (2, 20)], [(8, 20), (2, 13)]])
 def test_overlapping_name_spans_become_one(spans: list[tuple[int, int]]) -> None:
     text = "Ο Νίκος Παπαδόπουλος ήρθε."

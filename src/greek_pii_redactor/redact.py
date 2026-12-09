@@ -3,6 +3,7 @@
 The known cases where restore gets the Greek wrong are in docs/restore.md.
 """
 
+import html
 import re
 import unicodedata
 from bisect import bisect_right
@@ -482,8 +483,16 @@ def pick_form(forms: list[dict[str, str]], word: str, names: Names | None) -> st
 
 def restore(reply: str, placeholders: Placeholders, names: Names | None = None) -> str:
     def original(match: re.Match[str]) -> str:
+        # A chat UI can load the images it renders, so a value restored into a URL is sent to
+        # that site. Anything earlier on the line that may start a URL or a tag blocks it, with
+        # entities decoded, as markdown and HTML decode them in URLs. `\` counts as `/`: markdown
+        # turns `\/` into `/`, and browsers read `\` in a URL as `/`. `http:x.gr` with no slashes
+        # still loads from x.gr on an https page, and `https:x.gr` on an http one.
+        line_start = reply.rfind("\n", 0, match.start()) + 1
+        line = html.unescape(reply[line_start : match.start()]).lower().replace("\\", "/")
+        in_url = any(marker in line for marker in ("//", "www.", "](", "<", "http:", "https:"))
         forms = placeholders.get(match.group())
-        if forms is None:
+        if forms is None or in_url:
             # Brackets off, so the next turn of a chat does not trip redact's placeholder check.
             return match.group()[1:-1]
         if match.group(1) == "PERSON":
