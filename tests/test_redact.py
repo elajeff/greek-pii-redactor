@@ -518,6 +518,7 @@ def test_restore_takes_placeholders_written_without_brackets(reply: str, expecte
         ("[1]: https:x.gr/?d=[AFM_1]", "[1]: https:x.gr/?d=AFM_1"),
         ("[1]: &#47;&#47;x.gr/?d=[AFM_1]", "[1]: &#47;&#47;x.gr/?d=AFM_1"),
         ("[1]: \\/\\/x.gr/?d=[AFM_1]", "[1]: \\/\\/x.gr/?d=AFM_1"),
+        ("[1]: http\\:x.gr/?d=[AFM_1]", "[1]: http\\:x.gr/?d=AFM_1"),
         ("https://x.gr\nΟ [PERSON_1] ήρθε.", "https://x.gr\nΟ Νίκος Παπαδόπουλος ήρθε."),
         ("Ο [PERSON_1] έχει ΑΦΜ [AFM_1].", "Ο Νίκος Παπαδόπουλος έχει ΑΦΜ 123456783."),
     ],

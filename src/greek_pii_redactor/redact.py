@@ -526,12 +526,17 @@ def restore(reply: str, placeholders: Placeholders, names: Names | None = None) 
     def original(match: re.Match[str]) -> str:
         # A chat UI can load the images it renders, so a value restored into a URL is sent to
         # that site. Anything earlier on the line that may start a URL or a tag blocks it, with
-        # entities decoded, as markdown and HTML decode them in URLs. `\` counts as `/`: markdown
-        # turns `\/` into `/`, and browsers read `\` in a URL as `/`. `http:x.gr` with no slashes
-        # still loads from x.gr on an https page, and `https:x.gr` on an http one.
+        # entities decoded, as markdown and HTML decode them in URLs. The line is checked in two
+        # views: `\` as `/`, as browsers read it in a URL, and `\` dropped, as markdown drops it
+        # before punctuation (`http\:x.gr` is `http:x.gr`). `http:x.gr` with no slashes still
+        # loads from x.gr on an https page, and `https:x.gr` on an http one.
         line_start = reply.rfind("\n", 0, match.start()) + 1
-        line = html.unescape(reply[line_start : match.start()]).lower().replace("\\", "/")
-        in_url = any(marker in line for marker in ("//", "www.", "](", "<", "http:", "https:"))
+        line = html.unescape(reply[line_start : match.start()]).lower()
+        in_url = any(
+            marker in view
+            for view in (line.replace("\\", "/"), line.replace("\\", ""))
+            for marker in ("//", "www.", "](", "<", "http:", "https:")
+        )
         forms = placeholders.get(f"[{match.group(2)}]")
         if forms is None or in_url:
             # Brackets off, so the next turn of a chat does not trip redact's placeholder check.
