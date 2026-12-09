@@ -53,7 +53,7 @@ The script scores the same sentences again with all their text lowercased and th
 
 ## Leaks
 
-An exact-span score counts a name found with the wrong boundary as missed, even when all of it gets redacted. What matters for privacy is whether any part of a name still reaches the LLM. `eval/leaks.py` takes the spans `redact` replaces and looks at the letters and digits of each labelled span: all of them redacted is hidden, some is a partial leak, none is a full leak. It prints every partial leak with the characters left visible.
+An exact-span score counts a name found with the wrong boundary as missed, even when all of it gets redacted. What matters for privacy is whether any part of a name still reaches the LLM. `eval/leaks.py` takes the spans `redact` replaces and looks at the letters and digits of each labelled span: all of them redacted is hidden, some is a partial leak, none is a full leak. It prints every leak with the characters left visible.
 
 ```powershell
 .\.venv\Scripts\python.exe eval/leaks.py --model-dir C:\Users\you\weights\xlmr-person
@@ -71,6 +71,19 @@ Hidden / partial / full, for the PyTorch tagger and the 8-bit ONNX copy describe
 Most partial leaks are only a title that the Universal NER labels include and the tagger leaves out, as in «βασιλιά Κωνσταντίνο» or «κ. Τρακατέλλης»: 8 of the 11 and 7 of the 10 lowercased with PyTorch, 9 of 11 and 7 of 9 with the 8-bit model. Of the rest, one is a label that starts with a country («Αλγερίας, Νταχού Ουλντ Καμπλία») and the others leave part of a name visible, such as «van» of «van Buitenen».
 
 The script also counts redacted spans that touch no labelled one: 21 names on Universal NER and 32 lowercased with PyTorch, 23 and 30 with the 8-bit model, none in the synthetic file. The labels miss some names, so some of these are real names.
+
+The same run makes copies of Universal NER and of the Greek sentences of the synthetic file with the names written differently, with a fixed seed for the random edits: the whole text without accents, the same in capitals, one typo in each name (two neighbouring letters swapped, one dropped or one doubled), one Greek letter in each name swapped for the Latin one that looks the same (Α, Ο, Ε, Ρ or ο), and the first labelled name of each sentence repeated as written in a sentence added at the end, such as «Κοινοποίηση: Ρεγγίνα Βασιλοπούλου.». A copy counts only the names it changed, and for the repeat only the second mention. It prints the same copies of WikiANN and elNER validation, which are for choosing fixes and aren't reported here. Hidden / partial / full:
+
+| Copy | Universal NER names | PyTorch | ONNX, 8-bit | Synthetic Greek names | PyTorch | ONNX, 8-bit |
+| --- | --- | --- | --- | --- | --- | --- |
+| As written | 509 | 475 / 11 / 23 | 472 / 11 / 26 | 1515 | 1513 / 0 / 2 | 1511 / 0 / 4 |
+| No accents | 391 | 365 / 10 / 16 | 366 / 11 / 14 | 1514 | 1514 / 0 / 0 | 1511 / 0 / 3 |
+| Capitals, no accents | 509 | 444 / 9 / 56 | 429 / 9 / 71 | 1515 | 1482 / 12 / 21 | 1477 / 7 / 31 |
+| One typo | 496 | 459 / 11 / 26 | 456 / 12 / 28 | 1498 | 1496 / 0 / 2 | 1497 / 0 / 1 |
+| One look-alike letter | 327 | 307 / 7 / 13 | 311 / 6 / 10 | 1113 | 1111 / 0 / 2 | 1111 / 0 / 2 |
+| Repeated, second mention | 391 | 367 / 5 / 19 | 356 / 4 / 31 | 1515 | 1509 / 0 / 6 | 1503 / 0 / 12 |
+
+Capitals are the copy that leaks most: 65 Universal NER names instead of 34 with PyTorch and 80 instead of 37 with the 8-bit model. Of the 65, 15 are Latin-script names such as WATSON and VON WOGAU, and 12 are ΚΑΣΤΡΟ (Castro), which leaks once as written. In the synthetic capitals, 11 of the 12 partial leaks with PyTorch leave a first name visible, such as ΤΑΞΙΑΡΧΗ or ΛΟΓΟΘΕΤΗΣ. `redact` hides only the names the tagger finds, so a second mention it misses stays even when the first is hidden: that happened in 9 of 370 Universal NER sentences and 4 of 1513 synthetic ones with PyTorch, 20 of 370 and 10 of 1513 with the 8-bit model. Universal NER itself repeats a name word for word in one sentence only 4 times, and both models hide all 4 second mentions.
 
 ## WikiANN el
 
