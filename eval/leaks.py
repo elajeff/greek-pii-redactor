@@ -9,11 +9,28 @@ as two names is not a leak. A gold span is
 - a full leak when none are.
 The leak rate is (partial + full) / gold. Redacted spans that overlap no gold span are counted
 per kind as "hidden outside gold spans". The gold labels miss some names, so that count includes
-real names as well as words hidden by mistake. Every partial leak is printed with the characters
-left visible.
+real names as well as words hidden by mistake. Every leak is printed with the characters left
+visible.
 
 Datasets: Universal NER Greek (the whole file), the same file with its text lowercased, and the
-synthetic test file. Without --model-dir only the rules run, so only IDs are hidden.
+synthetic test file. Then for Universal NER, the Greek sentences of the synthetic test file,
+WikiANN validation and elNER validation, the text as it is and these copies, made with
+VARIANT_SEED:
+- no accents: the whole text without tonos and dialytika,
+- caps without accents: the same, in capitals,
+- one typo per name: two neighbouring letters swapped, one dropped or one doubled, in one word of
+  each name, never the word's first letter,
+- look-alike letters: one Greek letter of each name swapped for the Latin one that looks the same.
+A copy counts only the names it changed, in the sentences where it changed one, so the names it
+left alone show up as hidden outside gold spans. A sentence whose length the accent or caps
+change would move the spans, so it is skipped and counted. Typos and look-alike letters go
+into names only.
+Repeated names: every sentence with a name gets one sentence added that repeats its first
+labelled name as written. The script counts how often that second mention leaks, and how often it
+leaks while the first one is hidden. The same counts are printed for names the files already
+repeat word for word (the same name text twice in one sentence).
+
+Without --model-dir only the rules run, so only IDs are hidden and the leaks aren't listed.
 
 Setup: pip install -e ".[eval,tagger]" and download the tagger with
     hf download elajeff/greek-pii-redactor-ner --local-dir <weights dir outside the repo>
@@ -27,54 +44,208 @@ Run:
 """
 
 import argparse
+import random
+import re
 import sys
+import unicodedata
 from collections import Counter
 from collections.abc import Callable
 from itertools import groupby
 from pathlib import Path
 
-from records import MODEL_DIR_HELP, SYNTHETIC_TEST, UNER_ALL, load_records, require_model_dir
+from records import (
+    ELNER_VALIDATION,
+    MODEL_DIR_HELP,
+    SYNTHETIC_TEST,
+    UNER_ALL,
+    WIKIANN_VALIDATION,
+    load_records,
+    require_model_dir,
+)
 
+from greek_pii_redactor.inflect import strip_accents
 from greek_pii_redactor.redact import KINDS, spans_to_hide
 from greek_pii_redactor.rules import Span
 
 TABLE_HEADER = f"{'kind':<8}{'gold':>7}{'hidden':>8}{'partial':>9}{'full':>6}{'leak rate':>11}"
+VARIANT_SEED = 0  # fixed, so every run edits the same letters
+# Shorter words in the labelled names are mostly initials, articles and particles (Γ, του, van).
+TYPO_WORD = re.compile(r"[^\W\d_]{4,}")
+LOOK_ALIKES = {"Α": "A", "Ο": "O", "Ε": "E", "Ρ": "P", "ο": "o"}
+REPEAT_FRAMES = ("Υπογραφή: {name}.", "Κοινοποίηση: {name}.", "Στοιχεία επικοινωνίας: {name}.")
+
+# (text, first mention, second mention of the same name)
+Repeat = tuple[str, tuple[int, int], tuple[int, int]]
+
+
+def hidden_characters(text: str, redacted: list[Span]) -> bytearray:
+    hidden = bytearray(len(text))
+    for span in redacted:
+        hidden[span.start : span.end] = b"\x01" * (span.end - span.start)
+    return hidden
+
+
+def leak_outcome(text: str, hidden: bytearray, start: int, end: int) -> str:
+    flags = [hidden[i] for i in range(start, end) if text[i].isalnum()]
+    if all(flags):
+        return "hidden"
+    return "partial" if any(flags) else "full"
 
 
 def count_leaks(
     records: list[dict], detect_names: Callable[[str], list[Span]] | None
 ) -> tuple[dict[str, Counter], Counter, list[tuple[str, str]]]:
     """Returns the counts per gold kind, the redacted spans outside gold spans per kind, and
-    (gold text, visible characters) for every partial leak."""
+    (gold text, visible characters) for every leak."""
     counts: dict[str, Counter] = {}
     outside_gold: Counter = Counter()
-    partial_leaks = []
+    leaks = []
     for record in records:
         text = record["text"]
         redacted = spans_to_hide(text, detect_names)
-        hidden = bytearray(len(text))
-        for span in redacted:
-            hidden[span.start : span.end] = b"\x01" * (span.end - span.start)
+        hidden = hidden_characters(text, redacted)
         for start, end, kind in record["spans"]:
-            flags = [hidden[i] for i in range(start, end) if text[i].isalnum()]
-            if all(flags):
-                outcome = "hidden"
-            elif any(flags):
-                outcome = "partial"
+            outcome = leak_outcome(text, hidden, start, end)
+            if outcome != "hidden":
                 pieces = [
                     "".join(text[i] for i in run).strip()
                     for is_hidden, run in groupby(range(start, end), key=lambda i: hidden[i])
                     if not is_hidden
                 ]
                 visible = " … ".join(piece for piece in pieces if piece)
-                partial_leaks.append((text[start:end], visible))
-            else:
-                outcome = "full"
+                leaks.append((text[start:end], visible))
             counts.setdefault(kind, Counter())[outcome] += 1
         for span in redacted:
             if not any(start < span.end and span.start < end for start, end, _ in record["spans"]):
                 outside_gold[span.kind] += 1
-    return counts, outside_gold, partial_leaks
+    return counts, outside_gold, leaks
+
+
+def count_repeats(
+    repeats: list[Repeat], detect_names: Callable[[str], list[Span]] | None
+) -> tuple[Counter, list[tuple[str, bool]]]:
+    """Counts how each second mention came out, how many first mentions were hidden and how many
+    second mentions leaked after a hidden first one. Also returns every leaked second mention,
+    with whether its first mention was hidden."""
+    counts: Counter = Counter()
+    leaked = []
+    for text, first, second in repeats:
+        hidden = hidden_characters(text, spans_to_hide(text, detect_names))
+        outcome = leak_outcome(text, hidden, *second)
+        first_hidden = leak_outcome(text, hidden, *first) == "hidden"
+        counts[outcome] += 1
+        counts["first hidden"] += first_hidden
+        if outcome != "hidden":
+            leaked.append((text[second[0] : second[1]], first_hidden))
+            counts["leaked after hidden"] += first_hidden
+    return counts, leaked
+
+
+def without_accents(text: str) -> str:
+    return unicodedata.normalize("NFC", strip_accents(text))
+
+
+def caps_without_accents(text: str) -> str:
+    return without_accents(text).upper()
+
+
+def rewrite_texts(
+    records: list[dict], rewrite: Callable[[str], str]
+) -> tuple[list[tuple[dict, dict]], int]:
+    """(record, rewritten record) for every record whose length the rewrite keeps, and how many
+    it skipped."""
+    pairs = []
+    for record in records:
+        text = rewrite(record["text"])
+        if len(text) == len(record["text"]):
+            pairs.append((record, {**record, "text": text}))
+    return pairs, len(records) - len(pairs)
+
+
+def add_typo(name: str, rng: random.Random) -> str:
+    words = list(TYPO_WORD.finditer(name))
+    if not words:
+        return name
+    word = rng.choice(words)
+    edit = rng.choice(("swap", "drop", "double"))
+    if edit == "swap":
+        i = rng.randrange(word.start() + 1, word.end() - 1)
+        return name[:i] + name[i + 1] + name[i] + name[i + 2 :]
+    i = rng.randrange(word.start() + 1, word.end())
+    if edit == "drop":
+        return name[:i] + name[i + 1 :]
+    return name[:i] + name[i] + name[i:]
+
+
+def swap_look_alike(name: str, rng: random.Random) -> str:
+    positions = [i for i, letter in enumerate(name) if letter in LOOK_ALIKES]
+    if not positions:
+        return name
+    i = rng.choice(positions)
+    return name[:i] + LOOK_ALIKES[name[i]] + name[i + 1 :]
+
+
+def edit_names(
+    record: dict, edit: Callable[[str, random.Random], str], rng: random.Random
+) -> tuple[dict, dict]:
+    """(record, edited record): edit applied to every PERSON span, all spans moved to match."""
+    text = record["text"]
+    pieces = []
+    moved = []
+    copied = shift = 0
+    for start, end, kind in sorted(record["spans"]):
+        old = text[start:end]
+        new = edit(old, rng) if kind == "PERSON" else old
+        pieces += [text[copied:start], new]
+        moved.append((start + shift, start + shift + len(new), kind, new))
+        shift += len(new) - len(old)
+        copied = end
+    pieces.append(text[copied:])
+    edited = "".join(pieces)
+    assert all(edited[start:end] == new for start, end, _, new in moved), record
+    spans = [[start, end, kind] for start, end, kind, _ in moved]
+    return record, {"text": edited, "spans": spans}
+
+
+def changed_names_only(pairs: list[tuple[dict, dict]]) -> list[dict]:
+    """The edited records that have a changed name, with their IDs and only the changed names as
+    gold spans."""
+    kept = []
+    for record, edited in pairs:
+        spans = [
+            new
+            for old, new in zip(sorted(record["spans"]), sorted(edited["spans"]), strict=True)
+            if new[2] != "PERSON"
+            or edited["text"][new[0] : new[1]] != record["text"][old[0] : old[1]]
+        ]
+        if any(kind == "PERSON" for _, _, kind in spans):
+            kept.append({**edited, "spans": spans})
+    return kept
+
+
+def repeat_first_labelled_name(record: dict, rng: random.Random) -> Repeat:
+    start, end = min((start, end) for start, end, kind in record["spans"] if kind == "PERSON")
+    name = record["text"][start:end]
+    frame = rng.choice(REPEAT_FRAMES)
+    text = f"{record['text']} {frame.format(name=name)}"
+    second = len(record["text"]) + 1 + frame.index("{name}")
+    assert text[second : second + len(name)] == name, (text, name)
+    return text, (start, end), (second, second + len(name))
+
+
+def real_repeats(records: list[dict]) -> list[Repeat]:
+    repeats = []
+    for record in records:
+        first_mentions: dict[str, tuple[int, int]] = {}
+        for start, end, kind in sorted(record["spans"]):
+            if kind != "PERSON":
+                continue
+            name = record["text"][start:end]
+            if name in first_mentions:
+                repeats.append((record["text"], first_mentions[name], (start, end)))
+            else:
+                first_mentions[name] = (start, end)
+    return repeats
 
 
 def main() -> None:
@@ -82,19 +253,49 @@ def main() -> None:
     parser.add_argument("--data-dir", type=Path, default=Path("data"))
     parser.add_argument("--model-dir", type=Path, help=MODEL_DIR_HELP)
     args = parser.parse_args()
-    # Redirected output on Windows is cp1252, which cannot print the Greek partial leaks.
+    # Redirected output on Windows is cp1252, which cannot print the Greek leaks.
     sys.stdout.reconfigure(encoding="utf-8")
     if args.model_dir:
         require_model_dir(args.model_dir)
 
     uner = load_records(args.data_dir, *UNER_ALL)
+    synthetic = load_records(args.data_dir, *SYNTHETIC_TEST)
+    synthetic_greek = [record for record in synthetic if record["language"] == "el"]
     # lower() keeps the length of every text in this file, so the spans still fit.
     lowercased = [{**record, "text": record["text"].lower()} for record in uner]
-    datasets = [
+    datasets = []
+    repeats = []
+    for file_name, records in (
         (UNER_ALL[0], uner),
-        (f"{UNER_ALL[0]} lowercased", lowercased),
-        (SYNTHETIC_TEST[0], load_records(args.data_dir, *SYNTHETIC_TEST)),
-    ]
+        (f"{SYNTHETIC_TEST[0]} Greek", synthetic_greek),
+        (WIKIANN_VALIDATION[0], load_records(args.data_dir, *WIKIANN_VALIDATION)),
+        (ELNER_VALIDATION[0], load_records(args.data_dir, *ELNER_VALIDATION)),
+    ):
+        datasets.append((file_name, records))
+        for variant, rewrite in (
+            ("no accents", without_accents),
+            ("caps without accents", caps_without_accents),
+        ):
+            pairs, skipped = rewrite_texts(records, rewrite)
+            label = f"{file_name} {variant} ({skipped} skipped, length changed)"
+            datasets.append((label, changed_names_only(pairs)))
+        for variant, edit in (
+            ("one typo per name", add_typo),
+            ("look-alike letters", swap_look_alike),
+        ):
+            rng = random.Random(VARIANT_SEED)
+            pairs = [edit_names(record, edit, rng) for record in records]
+            datasets.append((f"{file_name} {variant}", changed_names_only(pairs)))
+        rng = random.Random(VARIANT_SEED)
+        repeated = [
+            repeat_first_labelled_name(record, rng)
+            for record in records
+            if any(kind == "PERSON" for _, _, kind in record["spans"])
+        ]
+        repeats.append((f"{file_name} first labelled name repeated", repeated))
+        repeats.append((f"{file_name} names the file repeats", real_repeats(records)))
+    datasets += [(f"{UNER_ALL[0]} lowercased", lowercased), (SYNTHETIC_TEST[0], synthetic)]
+
     detect_names = None
     if args.model_dir:
         # Imported here so the rules-only run works without torch and transformers installed.
@@ -102,9 +303,9 @@ def main() -> None:
 
         detect_names = load_tagger(args.model_dir)
     print(f"Names: {args.model_dir or 'none, rules only'}")
-    for file_name, records in datasets:
-        counts, outside_gold, partial_leaks = count_leaks(records, detect_names)
-        print(f"\n{file_name}: {len(records)} sentences")
+    for label, records in datasets:
+        counts, outside_gold, leaks = count_leaks(records, detect_names)
+        print(f"\n{label}: {len(records)} sentences")
         print(TABLE_HEADER)
         for kind in KINDS:
             if kind in counts:
@@ -116,9 +317,21 @@ def main() -> None:
                 )
         outside_counts = ", ".join(f"{kind} {outside_gold[kind]}" for kind in KINDS)
         print(f"Hidden outside gold spans: {outside_counts}")
-        print(f"Partial leaks ({len(partial_leaks)}), gold text -> visible characters:")
-        for gold_text, visible in partial_leaks:
-            print(f"  {gold_text} -> {visible}")
+        if detect_names:
+            print(f"Leaks ({len(leaks)}), gold text -> visible characters:")
+            for gold_text, visible in leaks:
+                print(f"  {gold_text} -> {visible}")
+    for label, file_repeats in repeats:
+        counts, leaked = count_repeats(file_repeats, detect_names)
+        print(f"\n{label}: {len(file_repeats)} second mentions")
+        print(
+            f"hidden {counts['hidden']}, partial {counts['partial']}, full {counts['full']}; "
+            f"leaked after a hidden first mention: {counts['leaked after hidden']} of "
+            f"{counts['first hidden']}"
+        )
+        if detect_names:
+            for name, first_hidden in leaked:
+                print(f"  {name}{' (first mention hidden)' if first_hidden else ''}")
 
 
 if __name__ == "__main__":
