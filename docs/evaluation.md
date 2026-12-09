@@ -170,7 +170,7 @@ The tagger gave the same counts on the GPU and on the CPU, and so did the rules 
 
 ## Placeholder survival
 
-An LLM can rewrite a placeholder (drop the brackets, translate it) and then restore has nothing to match. `eval/survival.py` sends redacted test sentences to a local Ollama model, asks for a polite rewrite, and counts how many placeholders come back unchanged. Temperature is 0 and the seed is set, but Ollama's replies can still differ slightly from run to run.
+An LLM can rewrite a placeholder (translate it) and then restore has nothing to match. One with its brackets dropped is still restored. `eval/survival.py` sends redacted test sentences to a local Ollama model, asks for a polite rewrite, and counts how many placeholders come back unchanged. Temperature is 0 and the seed is set, but Ollama's replies can still differ slightly from run to run.
 
 ```powershell
 ollama pull qwen3:4b-instruct
