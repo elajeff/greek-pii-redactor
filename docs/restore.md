@@ -27,6 +27,8 @@ Pass `redact` a name detector as its second argument to replace names too, for e
 
 On restore, the word before the placeholder (an article, a title like κυρίου, or a greeting like Καλημέρα) sets the case. If the input never had that case, restore builds it with the rules in `inflect.py`: Νίκος Παπαδόπουλος seen, «του [PERSON_1]» gives «του Νίκου Παπαδοπούλου» and «Καλημέρα, [PERSON_1]» gives «Καλημέρα, Νίκο Παπαδόπουλε». A genitive like Αλεξάνδρου doesn't show whether the accent moved, so it is looked up in Faker's el_GR names (Αλέξανδρος). Where neither gives an answer (an unlisted name like Ζβόρκανου), restore uses the first form seen.
 
+The abbreviated titles κ., κα, κα. and κας, in lowercase, are skipped when they stand between an article or greeting and the name: «του κ. [PERSON_1]» gives «του κ. Νίκου Παπαδοπούλου», and in the input «του κ. Νίκου Παπαδοπούλου» counts as a genitive after a title. A capital Κ. is not skipped, because before a surname it is usually a first-name initial.
+
 A lone name the input had after a title is taken as a surname, unless Faker lists it as a first name and not as a surname («Ο κύριος Νίκος», then «κύριε Νίκο»), or it is a woman's in -ω/-ώ (Κατίγκω).
 
 With `--names-dir` (in code, `restore(reply, mapping, load_names(names_dir))` from `names.py`), the forms come from the case tables in Greek Wiktionary. For a name not in them they come from a classifier trained on those tables by `train/train_inflection.py`, or from the rules where the classifier is unsure. `eval/download_names.py` downloads the tables first.
@@ -65,7 +67,7 @@ A form not in the lexicon is read back by the rules when they give a known name,
 ### Either way
 
 - Two forms of one person with no article before them (a bare nominative and a bare genitive) can't be told apart in the reply, so `restore` of the redacted text may not give the input back exactly.
-- A word before the placeholder that is not an article, title or greeting, or words between them (του κ. [PERSON_1]), make restore use the first form seen. A number counts as a word.
+- A word before the placeholder that is not an article, title or greeting, or other words between them («του φίλου μου [PERSON_1]»), make restore use the first form seen. A number counts as a word.
 - A name the input has after such a word («καθηγητής Νίκος», «και Μαρία») gives a nominative only if its first token ends like one: in -ς for a man, not in -ς for a woman. A genitive in -ς passes for a man's nominative: «ο γιος Κίμωνος» and «τον [PERSON_1]» give «τον Κίμωνο».
 - A name seen after punctuation with no greeting (often a vocative: «Ευχαριστώ, Νίκο Παπαδόπουλε») counts as a nominative and wins over a seen genitive: with «Το σπίτι του Νίκου Παπαδοπούλου.» also seen, «Ο [PERSON_1]» restores as «Ο Νίκο Παπαδόπουλε». After a greeting («Καλημέρα, Νίκο») the case is read as a vocative.
 - A man's genitive in -ου or -ους after a title is never read as a first name, because it is often a surname that never changes (Γεωργίου, Χαραλάμπους). So «του κυρίου Περικλέους» stays genitive, and so does «του κυρίου Νίκου» without a names dir.

@@ -328,6 +328,32 @@ def test_restore_of_a_lone_name_after_a_title(
 @pytest.mark.parametrize(
     "text, name, reply, expected",
     [
+        (
+            "Έγγραφο του κ. Νίκου Παπαδοπούλου.",
+            "Νίκου Παπαδοπούλου",
+            "Ο [PERSON_1] ήρθε. Είδα τον κ. [PERSON_1].",
+            "Ο Νίκος Παπαδόπουλος ήρθε. Είδα τον κ. Νίκο Παπαδόπουλο.",
+        ),
+        (
+            "Η κα Ελένη Παπαδοπούλου ήρθε.",
+            "Ελένη Παπαδοπούλου",
+            "Το σπίτι της κας [PERSON_1].",
+            "Το σπίτι της κας Ελένης Παπαδοπούλου.",
+        ),
+        # κ. makes a lone name a surname, as κύριος does.
+        ("Ο κ. Μπούσιος ήρθε.", "Μπούσιος", "Το βιβλίο του [PERSON_1].", "Το βιβλίο του Μπούσιου."),
+    ],
+)
+def test_restore_reads_the_article_before_an_abbreviated_title(
+    text: str, name: str, reply: str, expected: str
+) -> None:
+    _, placeholders = redact(text, find_names(name))
+    assert restore(reply, placeholders) == expected
+
+
+@pytest.mark.parametrize(
+    "text, name, reply, expected",
+    [
         ("Ο Τζων Κέρι ήρθε.", "Τζων Κέρι", "Το σπίτι του [PERSON_1].", "Το σπίτι του Τζων Κέρι."),
         ("Ο Τζων Λι ήρθε.", "Τζων Λι", "Το σπίτι του [PERSON_1].", "Το σπίτι του Τζων Λι."),
         # Not read back as Χάρις Κέρις.
