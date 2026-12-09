@@ -1,6 +1,6 @@
 # Evaluation
 
-Exact-span precision and recall: a span counts only if start, end and kind all match. Every number here comes from the script named with it, run on my machine (RTX 5070). The tagger is the published one: xlm-roberta-large trained with `train/train_tagger.py --base-model FacebookAI/xlm-roberta-large --grad-accumulation 4 --learning-rate 1e-5 --seed 3` on WikiANN, elNER and the synthetic train file (`eval/make_synthetic.py --seed 11 --split train --count 2000`).
+Exact-span precision and recall, apart from the leak counts: a span counts only if start, end and kind all match. Every number here comes from the script named with it, run on my machine (RTX 5070). The tagger is the published one: xlm-roberta-large trained with `train/train_tagger.py --base-model FacebookAI/xlm-roberta-large --grad-accumulation 4 --learning-rate 1e-5 --seed 3` on WikiANN, elNER and the synthetic train file (`eval/make_synthetic.py --seed 11 --split train --count 2000`).
 
 ## Detectors
 
@@ -50,6 +50,27 @@ The script scores the same sentences again with all their text lowercased and th
 | Rules only | Presidio + spaCy el | qwen3:4b-instruct | XLM-R tagger |
 | --- | --- | --- | --- |
 | finds none | 0.548 / 0.291 | not run | 0.900 / 0.916 |
+
+## Leaks
+
+An exact-span score counts a name found with the wrong boundary as missed, even when all of it gets redacted. What matters for privacy is whether any part of a name still reaches the LLM. `eval/leaks.py` takes the spans `redact` replaces and looks at the letters and digits of each labelled span: all of them redacted is hidden, some is a partial leak, none is a full leak. It prints every partial leak with the characters left visible.
+
+```powershell
+.\.venv\Scripts\python.exe eval/leaks.py --model-dir C:\Users\you\weights\xlmr-person
+```
+
+Hidden / partial / full, for the PyTorch tagger and the 8-bit ONNX copy described below:
+
+| Test set | PyTorch | ONNX, 8-bit |
+| --- | --- | --- |
+| Universal NER, names (509) | 475 / 11 / 23 | 472 / 11 / 26 |
+| Universal NER lowercased, names (509) | 474 / 10 / 25 | 467 / 9 / 33 |
+| Synthetic, names (2000) | 1998 / 0 / 2 | 1996 / 0 / 4 |
+| Synthetic, IDs (3217) | 3217 / 0 / 0 | 3217 / 0 / 0 |
+
+Most partial leaks are only a title that the Universal NER labels include and the tagger leaves out, as in «βασιλιά Κωνσταντίνο» or «κ. Τρακατέλλης»: 8 of the 11 and 7 of the 10 lowercased with PyTorch, 9 of 11 and 7 of 9 with the 8-bit model. Of the rest, one is a label that starts with a country («Αλγερίας, Νταχού Ουλντ Καμπλία») and the others leave part of a name visible, such as «van» of «van Buitenen».
+
+The script also counts redacted spans that touch no labelled one: 21 names on Universal NER and 32 lowercased with PyTorch, 23 and 30 with the 8-bit model, none in the synthetic file. The labels miss some names, so some of these are real names.
 
 ## WikiANN el
 
