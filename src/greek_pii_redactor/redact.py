@@ -83,13 +83,21 @@ GREETINGS = {
     "γεια σου": None,
     "γεια σας": None,
 }
+# Abbreviated titles that can stand between an article or greeting and the name: κ. is κύριος or
+# κυρία in any case, κα is κυρία and κας is κυρίας. Lowercase only: a capital Κ. before a surname
+# is usually a first-name initial (Κ. Παπαδόπουλος).
+TITLE_ABBREVIATIONS = ("κ.", "κα", "κα.", "κας")
+ABBREVIATION_WORDS = "|".join(re.escape(abbreviation) for abbreviation in TITLE_ABBREVIATIONS)
 # A greeting may be followed by a comma before the name: "Καλημέρα, [PERSON_1]".
 GREETING_WORDS = "|".join(greeting.replace(" ", r"\s+") for greeting in GREETINGS)
-WORD_BEFORE = re.compile(rf"\b({GREETING_WORDS}),?\s+$|(\w+)\s+$", re.IGNORECASE)
+WORD_BEFORE = re.compile(
+    rf"(?:\b({GREETING_WORDS}),?|(\w+))\s+(?-i:({ABBREVIATION_WORDS})\s*)?$", re.IGNORECASE
+)
 LONGEST_GREETING = max(len(greeting.split()) for greeting in GREETINGS)
 
 # Placeholder -> the forms seen in the input, each as {"text": ...}. A PERSON form also has
-# "article", the lowercase word before it. Plain dicts and lists, so json.dumps works.
+# "article", the lowercase word before it, followed by an abbreviated title if one was between
+# them ("του κ."). Plain dicts and lists, so json.dumps works.
 Placeholders = dict[str, list[dict[str, str]]]
 
 
@@ -143,20 +151,29 @@ def id_key(kind: str, surface: str) -> str:
 
 
 def word_before(text: str, position: int) -> str:
-    # The search starts as many words back as the longest greeting has, so it doesn't read the
-    # whole text before every name. It starts at the start of a word, or the cut tail of one would
-    # match as a word. isalnum() or "_" is what \w matches, and is faster than a regex per char.
+    # The search starts as many words back as the longest greeting has, plus one for an
+    # abbreviated title, so it doesn't read the whole text before every name. It starts at the
+    # start of a word, or the cut tail of one would match as a word. isalnum() or "_" is what \w
+    # matches, and is faster than a regex per char.
     start = position
-    for _ in range(LONGEST_GREETING):
+    for _ in range(LONGEST_GREETING + 1):
         while start > 0 and not (text[start - 1].isalnum() or text[start - 1] == "_"):
             start -= 1
         while start > 0 and (text[start - 1].isalnum() or text[start - 1] == "_"):
             start -= 1
     match = WORD_BEFORE.search(text, start, position)
-    return " ".join((match.group(1) or match.group(2)).lower().split()) if match else ""
+    if match is None:
+        return ""
+    words = " ".join(filter(None, match.groups())).lower()
+    return " ".join(words.split())
 
 
 def read_context(word: str) -> Context | None:
+    # «του κ.»: the word before the abbreviation sets the case, and the name is after a title.
+    before, _, last = word.rpartition(" ")
+    if last in TITLE_ABBREVIATIONS:
+        context = read_context(before)
+        return context._replace(after_title=True) if context else None
     if word in ARTICLES:
         return Context(*ARTICLES[word], after_title=False)
     if word in TITLES:
