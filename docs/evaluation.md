@@ -103,15 +103,29 @@ The single runs behind the averages: Presidio 8.4, 6.5, 7.0 s on the GPU and 7.3
 
 ## 8-bit ONNX on the CPU
 
-`CUDA_VISIBLE_DEVICES=-1 python eval/onnx_tagger.py --model-dir <tagger> --out <folder>` exports the tagger to ONNX, quantises its weights to 8-bit integers with ONNX Runtime's dynamic quantisation, and scores PyTorch, ONNX and 8-bit ONNX on the CPU, PERSON only. `<folder>` can be passed as `--model-dir` to the package installed with the `onnx` extra.
+`CUDA_VISIBLE_DEVICES=-1 python eval/onnx_tagger.py --model-dir <tagger> --out <folder>` exports the tagger to ONNX, quantises its weights to 8-bit integers with ONNX Runtime's dynamic quantisation, and scores PyTorch, ONNX and 8-bit ONNX on the CPU, PERSON only. It quantises with `reduce_range=True` (7-bit weights), because full 8-bit weights can saturate on x86 CPUs without VNNI and lose accuracy; I only ran it on a CPU with VNNI. `<folder>` can be passed as `--model-dir` to the package installed with the `onnx` extra, and the one I made is on [Hugging Face](https://huggingface.co/elajeff/greek-pii-redactor-ner-onnx).
 
-| | Universal NER P / R | Universal NER time | WikiANN P / R | WikiANN time |
-| --- | --- | --- | --- | --- |
-| PyTorch | 0.916 / 0.916 | 319.4 s | 0.922 / 0.941 | 169.8 s |
-| ONNX | 0.916 / 0.916 | 150.5 s | 0.922 / 0.941 | 78.1 s |
-| ONNX, 8-bit | 0.907 / 0.919 | 49.2 s | 0.923 / 0.946 | 31.1 s |
+Names, precision / recall. The 8-bit column is `eval/evaluate.py --model-dir <folder>`, the PyTorch column repeats the tables above:
 
-ONNX on its own gives the same counts as PyTorch in about half the time. The 8-bit model is 5.5 to 6.5 times faster than PyTorch: on Universal NER it finds 2 more names and makes 5 more wrong hits, on WikiANN it finds 5 more with the same wrong hits. It's one 561 MB file, against 2236 MB for the ONNX model. One run each on a 12-thread CPU, with PyTorch at its default of 6 threads.
+| Test set | PyTorch | ONNX, 8-bit |
+| --- | --- | --- |
+| Synthetic, Greek sentences (1515) | 1.000 / 0.999 | 1.000 / 0.997 |
+| Universal NER (509) | 0.916 / 0.916 | 0.913 / 0.910 |
+| Universal NER, lowercased (509) | 0.900 / 0.916 | 0.898 / 0.898 |
+| WikiANN (894) | 0.922 / 0.941 | 0.920 / 0.941 |
+| elNER (1012) | 0.957 / 0.970 | 0.960 / 0.971 |
+
+The biggest gap is on lowercased text, where the 8-bit model finds 457 of the names against 466. On Universal NER as written it finds 3 fewer and makes 1 more wrong hit, and on WikiANN it finds the same number with 2 more wrong hits.
+
+Time and size, from the `eval/onnx_tagger.py` run:
+
+| | Universal NER time | WikiANN time | Model weights |
+| --- | --- | --- | --- |
+| PyTorch | 298.8 s | 181.8 s | 2235 MB |
+| ONNX | 145.2 s | 84.6 s | 2236 MB |
+| ONNX, 8-bit | 53.4 s | 29.9 s | 561 MB |
+
+ONNX on its own gives the same counts as PyTorch in about half the time. The 8-bit model is 5.6 to 6.1 times faster than PyTorch. One run each on a 12-thread CPU, with PyTorch at its default of 6 threads.
 
 ## Repeatability
 
