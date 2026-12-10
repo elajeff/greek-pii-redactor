@@ -5,6 +5,7 @@ them to whole words and merging the ones that overlap."""
 import re
 import string
 import unicodedata
+from collections.abc import Iterator
 from datetime import date
 from typing import NamedTuple
 
@@ -82,18 +83,35 @@ IBAN_PATTERN = re.compile(
 # starts with one of its characters, and backtracking over a long run of them is slow.
 EMAIL_AT = r"@| ?(?:\[[Aa][Tt]\]|\([Aa][Tt]\)) ?"
 EMAIL_PATTERN = re.compile(rf"[\w.+-]++(?:{EMAIL_AT})[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{{2,}}")
+# The local part always reads to the end of its run of local-part characters, so a start later in
+# the run matches only if the run's first character does.
+EMAIL_FROM_RUN_START = re.compile(rf"(?<![\w.+-]){EMAIL_PATTERN.pattern}")
 # Mobile 69 + 8 digits, landline 2 + 9 digits; a space or hyphen may sit between any two digits.
 PHONE_PATTERN = re.compile(
     r"(?<!\d)(?:(?:\+30|0030)[ -]?)?(?:69(?:[ -]?\d){8}|2(?:[ -]?\d){9})(?!\d)"
 )
 
+
+def find_emails(text: str) -> Iterator[re.Match]:
+    """The matches of EMAIL_PATTERN.finditer(text), in time linear in the text. finditer tries
+    every start inside a run of local-part characters and reads to the end of the run each time.
+    A match starts inside a run only where the one before it ended (a@b.gr-c@d.gr), so that start
+    is tried on its own."""
+    position = 0
+    while match := EMAIL_PATTERN.match(text, position) or EMAIL_FROM_RUN_START.search(
+        text, position
+    ):
+        yield match
+        position = match.end()
+
+
 # Listed in the order that wins when two matches overlap.
-PATTERNS = [
-    ("IBAN", IBAN_PATTERN),
-    ("EMAIL", EMAIL_PATTERN),
-    ("AMKA", AMKA_PATTERN),
-    ("AFM", AFM_PATTERN),
-    ("PHONE", PHONE_PATTERN),
+FINDERS = [
+    ("IBAN", IBAN_PATTERN.finditer),
+    ("EMAIL", find_emails),
+    ("AMKA", AMKA_PATTERN.finditer),
+    ("AFM", AFM_PATTERN.finditer),
+    ("PHONE", PHONE_PATTERN.finditer),
 ]
 
 
@@ -150,8 +168,8 @@ def find_ids(text: str) -> list[Span]:
     ascii_text = to_ascii(text)
     # One flag per character, so checking a match costs its length, not the number of IDs found.
     claimed = bytearray(len(ascii_text))
-    for kind, pattern in PATTERNS:
-        for match in pattern.finditer(ascii_text):
+    for kind, find in FINDERS:
+        for match in find(ascii_text):
             span = Span(match.start(), match.end(), kind)
             if 1 in claimed[span.start : span.end]:
                 continue
