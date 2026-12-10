@@ -148,7 +148,7 @@ def id_key(kind: str, surface: str) -> str:
     """The ID read the way find_ids reads it, so two spellings of one ID get the same key."""
     if kind == "EMAIL":
         return to_ascii(surface).lower()
-    key = to_ascii(surface).replace(" ", "").replace("-", "")
+    key = to_ascii(surface).replace(" ", "").replace("-", "").upper()
     if kind == "PHONE":
         # +30 and 0030 are the only country codes PHONE_PATTERN takes.
         return key.removeprefix("+30").removeprefix("0030")

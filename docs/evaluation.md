@@ -85,19 +85,19 @@ The same run makes copies of Universal NER and of the Greek sentences of the syn
 
 Capitals are the copy that leaks most: 65 Universal NER names instead of 34 with PyTorch and 80 instead of 37 with the 8-bit model. Of the 65, 15 are Latin-script names such as WATSON and VON WOGAU, and 12 are ΚΑΣΤΡΟ (Castro), which leaks once as written. In the synthetic capitals, 11 of the 12 partial leaks with PyTorch leave a first name visible, such as ΤΑΞΙΑΡΧΗ or ΛΟΓΟΘΕΤΗΣ. `redact` hides only the names the tagger finds, so a second mention it misses stays even when the first is hidden: that happened in 9 of 370 Universal NER sentences and 4 of 1513 synthetic ones with PyTorch, 20 of 370 and 10 of 1513 with the 8-bit model. Universal NER itself repeats a name word for word in one sentence only 4 times, and both models hide all 4 second mentions.
 
-IDs are found by the rules alone, so the script also makes copies of the whole synthetic file with the IDs of one kind written another way, and counts only the IDs a copy changed. Most are formats the rules don't match today, such as 291 417 771 or a lowercase IBAN. Two come from Greek public-sector and contact pages I looked at: `(+30) 210 1234567` and `info[at]example.gr`. The typo copy swaps two different neighbouring digits, and the scan-noise copy writes one 0 as the letter O. Run without `--model-dir`, hidden / partial / full (the PyTorch run gives the same counts):
+IDs are found by the rules alone, so the script also makes copies of the whole synthetic file with the IDs of one kind written another way, and counts only the IDs a copy changed. Some are formats the rules don't match, such as 291.417.771 or 210.123.4567. Two come from Greek public-sector and contact pages I looked at: `(+30) 210 1234567` and `info[at]example.gr`. The typo copy swaps two different neighbouring digits, and the scan-noise copy writes one 0 as the letter O. Run without `--model-dir`, hidden / partial / full (the PyTorch run gives the same counts):
 
 | Copy | IDs changed | Rules only |
 | --- | --- | --- |
-| ΑΦΜ as 291 417 771 | 487 | 0 / 0 / 487 |
+| ΑΦΜ as 291 417 771 | 487 | 487 / 0 / 0 |
 | ΑΦΜ as 291.417.771 | 487 | 0 / 0 / 487 |
 | ΑΦΜ, two digits swapped | 487 | 13 / 0 / 474 |
 | ΑΦΜ, a 0 as O | 307 | 0 / 0 / 307 |
-| ΑΜΚΑ as 110298 31705 | 500 | 0 / 0 / 500 |
+| ΑΜΚΑ as 110298 31705 | 500 | 500 / 0 / 0 |
 | ΑΜΚΑ, two digits swapped | 500 | 7 / 0 / 493 |
 | ΑΜΚΑ, a 0 as O | 484 | 0 / 13 / 471 |
-| IBAN in lowercase | 713 | 0 / 47 / 666 |
-| IBAN with hyphens between the groups | 713 | 0 / 93 / 620 |
+| IBAN in lowercase | 713 | 713 / 0 / 0 |
+| IBAN with hyphens between the groups | 713 | 713 / 0 / 0 |
 | IBAN, two digits swapped | 713 | 0 / 0 / 713 |
 | IBAN, a 0 as O | 665 | 2 / 0 / 663 |
 | Phone as 210.123.4567 | 1024 | 0 / 0 / 1024 |
@@ -105,10 +105,10 @@ IDs are found by the rules alone, so the script also makes copies of the whole s
 | Landline as (210) 1234567 | 406 | 0 / 0 / 406 |
 | Landline as +30 (210) 1234567 | 406 | 0 / 0 / 406 |
 | Phone, two digits swapped | 1024 | 792 / 0 / 232 |
-| Phone, a 0 as O | 599 | 0 / 1 / 598 |
+| Phone, a 0 as O | 599 | 0 / 2 / 597 |
 | Email with [at] for @ | 493 | 0 / 0 / 493 |
 
-Every spaced, dotted, bracketed, lowercase, hyphenated or [at] ID leaks in full except `(+30)`, which leaves only the 30 visible, and some lowercase or hyphenated IBANs, where 10 of the digits read as a phone number and get hidden as one. A swapped digit hides a ΑΦΜ, ΑΜΚΑ or IBAN only when the new number still passes the check digit by chance (13 ΑΦΜ, 7 ΑΜΚΑ, no IBAN, plus 2 IBANs with an O), while a phone has no check digit and stays hidden unless the swap breaks its 69 or 2 start, as in all 232 that leak.
+Spaced ΑΦΜ and ΑΜΚΑ and lowercase or hyphenated IBANs are hidden. A dotted ΑΦΜ isn't, because the rules don't take dots: amounts are written with them, and 425.679.554 € passes the ΑΦΜ check. Every dotted, bracketed or [at] phone and email leaks in full except `(+30)`, which leaves only the 30 visible. A swapped digit hides a ΑΦΜ, ΑΜΚΑ or IBAN only when the new number still passes the check digit by chance (13 ΑΦΜ, 7 ΑΜΚΑ, no IBAN, plus 2 IBANs with an O), while a phone has no check digit and stays hidden unless the swap breaks its 69 or 2 start, as in all 232 that leak. In 2 phones with an O, the digits before the O pass the ΑΦΜ check by chance and get hidden as a ΑΦΜ, such as 694 039 227 in 694 039 227O.
 
 ## WikiANN el
 

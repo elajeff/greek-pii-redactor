@@ -8,14 +8,18 @@ from greek_pii_redactor.rules import Span, find_ids, whole_words
     "text, kind",
     [
         ("123456783", "AFM"),
+        ("123 456 783", "AFM"),
         ("15038512347", "AMKA"),
+        ("15038 512347", "AMKA"),
         ("29020005673", "AMKA"),
         ("GR16 0110 1250 0000 0001 2300 695", "IBAN"),
         ("GR1601101250000000012300695", "IBAN"),
+        ("gr16-0110-1250-0000-0001-2300-695", "IBAN"),
         ("6912345678", "PHONE"),
         ("2101234567", "PHONE"),
         ("+30 691 234 5678", "PHONE"),
         ("0030-210-123-4567", "PHONE"),
+        ("210 12 34 567", "PHONE"),
         ("maria.papa+work@example.gr", "EMAIL"),
     ],
 )
@@ -32,7 +36,6 @@ def test_finds_valid_id(text: str, kind: str) -> None:
         "15038512346",  # AMKA Luhn digit wrong
         "31139912341",  # AMKA with an invalid month
         "GR16 0110 1250 0000 0001 2300 696",  # IBAN mod-97 fails
-        "gr16 0110 1250 0000 0001 2300 695",  # lowercase prefix
         "GR27 1013 8032 3411 1455 9335 347",  # bad IBAN whose first groups look like a phone
     ],
 )
@@ -46,6 +49,9 @@ def test_rejects_failed_validation(text: str) -> None:
         "1234567830",  # valid AFM plus one digit
         "0123456783",
         "150385123470",
+        "5 123 456 783",
+        "123 456 783 5",
+        "12-01-2024 118",  # date and number whose 11 digits pass the AMKA check
         "69123456789",  # mobile plus one digit
         "306912345678",  # no + before the country code
     ],
@@ -67,6 +73,17 @@ def test_several_ids_in_one_sentence() -> None:
         ("giorgos@example.gr", "EMAIL"),
         ("GR16 0110 1250 0000 0001 2300 695", "IBAN"),
     ]
+
+
+def test_finds_ids_separated_by_one_space() -> None:
+    assert find_ids("123456783 15038512347") == [Span(0, 9, "AFM"), Span(10, 21, "AMKA")]
+
+
+def test_one_placeholder_for_an_iban_in_either_case() -> None:
+    text = "IBAN gr16 0110 1250 0000 0001 2300 695 ή GR16-0110-1250-0000-0001-2300-695."
+    redacted, placeholders = redact(text)
+    assert redacted == "IBAN [IBAN_1] ή [IBAN_1]."
+    assert restore("Το [IBAN_1].", placeholders) == "Το gr16 0110 1250 0000 0001 2300 695."
 
 
 def test_overlapping_matches_keep_highest_priority() -> None:

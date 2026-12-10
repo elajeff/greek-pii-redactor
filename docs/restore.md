@@ -8,7 +8,7 @@
 [Span(start=4, end=13, kind='AFM'), Span(start=20, end=30, kind='PHONE'), Span(start=32, end=50, kind='EMAIL')]
 ```
 
-ΑΦΜ, ΑΜΚΑ and IBAN are only reported when their check digit is right, so a mistyped number is left alone. Phone numbers have no check digit, so any 10-digit number with the right start (69 or 2, optional +30 or 0030) counts. Digits from other scripts, such as fullwidth `６９` or Arabic-Indic `٦٩`, are read as 0-9, and fullwidth Latin letters (`ＧＲ` in an IBAN) as A-Z and a-z.
+ΑΦΜ, ΑΜΚΑ and IBAN are only reported when their check digit is right, so a mistyped number is left alone. Phone numbers have no check digit, so any 10-digit number with the right start (69 or 2, optional +30 or 0030) counts. Spaces or hyphens may split a ΑΦΜ or ΑΜΚΑ into groups of at least 3 digits (291 417 771, 11029 831705), and an IBAN may be in lowercase, with spaces or hyphens between its groups. Dots aren't taken, because amounts are written with them, and neither are shorter groups, because about 1 in 10 dates and times written like 12-01-2024 9:30 pass the ΑΦΜ check. Other split numbers still get hidden by mistake: about 1 in 10 with 9 digits pass the ΑΦΜ check, such as the year and postcode 2015 73691, the table row 929 716 250 or the amount 425 679 554, and about 1 in 100 postcodes followed by a 6-digit number, such as 19055 194187, pass as a ΑΜΚΑ. Digits from other scripts, such as fullwidth `６９` or Arabic-Indic `٦٩`, are read as 0-9, and fullwidth Latin letters (`ＧＲ` in an IBAN) as A-Z and a-z.
 
 `redact` swaps what it finds for placeholders and `restore` puts it back in the LLM's reply:
 
@@ -20,6 +20,8 @@
 >>> restore("Έλαβα: " + text, mapping)
 'Έλαβα: ΑΦΜ 123456783, τηλ. 6912345678, giorgos@example.gr'
 ```
+
+The same ID written two ways, such as 291 417 771 and 291-417-771, gets one placeholder, and `restore` writes it back the first way.
 
 Pass `redact` a name detector as its second argument to replace names too, for example the tagger from `load_tagger` in `greek_pii_redactor.tagger` (see [the name tagger](name-tagger.md)). The same person in different Greek cases gets one placeholder (`[PERSON_1]` for Νίκος and Νίκου).
 
