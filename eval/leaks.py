@@ -29,6 +29,12 @@ Repeated names: every sentence with a name gets one sentence added that repeats 
 labelled name as written. The script counts how often that second mention leaks, and how often it
 leaks while the first one is hidden. The same counts are printed for names the files already
 repeat word for word (the same name text twice in one sentence).
+ID formats: copies of the whole synthetic test file, each with the IDs of one kind written
+another way, counting only the IDs it changed: ΑΦΜ as 291 417 771 and 291.417.771, ΑΜΚΑ as
+110298 31705, IBAN in lowercase and with hyphens between the groups, phones as 210.123.4567 and
+(+30) 210 1234567, landlines also as (210) 1234567 and +30 (210) 1234567, emails with [at] for @.
+ΑΦΜ, ΑΜΚΑ, IBAN and phones also get a copy with two different neighbouring digits swapped (a
+typo) and one with a 0 written as the letter O (scan noise), with VARIANT_SEED.
 
 Without --model-dir only the rules run, so only IDs are hidden and the leaks aren't listed.
 
@@ -53,6 +59,7 @@ from collections.abc import Callable
 from itertools import groupby
 from pathlib import Path
 
+from make_synthetic import LANDLINE_DIGITS, LANDLINE_PREFIX, PHONE_GROUP
 from records import (
     ELNER_VALIDATION,
     MODEL_DIR_HELP,
@@ -73,6 +80,9 @@ VARIANT_SEED = 0  # fixed, so every run edits the same letters
 TYPO_WORD = re.compile(r"[^\W\d_]{4,}")
 LOOK_ALIKES = {"Α": "A", "Ο": "O", "Ε": "E", "Ρ": "P", "ο": "o"}
 REPEAT_FRAMES = ("Υπογραφή: {name}.", "Κοινοποίηση: {name}.", "Στοιχεία επικοινωνίας: {name}.")
+PHONE_DIGITS = len(LANDLINE_PREFIX) + LANDLINE_DIGITS  # without +30 or 0030
+AREA_CODE_DIGITS = 3  # as in 210, Athens
+COUNTRY_CODE = re.compile(r"(?:(?:\+30|0030)[ -]?)?")
 
 # (text, first mention, second mention of the same name)
 Repeat = tuple[str, tuple[int, int], tuple[int, int]]
@@ -185,17 +195,108 @@ def swap_look_alike(name: str, rng: random.Random) -> str:
     return name[:i] + LOOK_ALIKES[name[i]] + name[i + 1 :]
 
 
-def edit_names(
-    record: dict, edit: Callable[[str, random.Random], str], rng: random.Random
+def swap_neighbour_digits(id_text: str, rng: random.Random) -> str:
+    positions = [
+        i
+        for i in range(len(id_text) - 1)
+        if id_text[i].isdigit() and id_text[i + 1].isdigit() and id_text[i] != id_text[i + 1]
+    ]
+    if not positions:
+        return id_text
+    i = rng.choice(positions)
+    return id_text[:i] + id_text[i + 1] + id_text[i] + id_text[i + 2 :]
+
+
+def zero_as_letter_o(id_text: str, rng: random.Random) -> str:
+    positions = [i for i, char in enumerate(id_text) if char == "0"]
+    if not positions:
+        return id_text
+    i = rng.choice(positions)
+    return id_text[:i] + "O" + id_text[i + 1 :]
+
+
+def national_number(phone: str) -> str:
+    return re.sub(r"\D", "", phone)[-PHONE_DIGITS:]
+
+
+def phone_with_dots(phone: str) -> str:
+    number = national_number(phone)
+    groups = [
+        number[:PHONE_GROUP],
+        number[PHONE_GROUP : 2 * PHONE_GROUP],
+        number[2 * PHONE_GROUP :],
+    ]
+    return ".".join(groups)
+
+
+def country_code_in_brackets(phone: str) -> str:
+    number = national_number(phone)
+    return f"(+30) {number[:PHONE_GROUP]} {number[PHONE_GROUP:]}"
+
+
+def area_code_in_brackets(phone: str, country_code: str) -> str:
+    """A landline as (210) 1234567 after country_code; a mobile has no area code, so it stays."""
+    number = national_number(phone)
+    if not number.startswith(LANDLINE_PREFIX):
+        return phone
+    return f"{country_code}({number[:AREA_CODE_DIGITS]}) {number[AREA_CODE_DIGITS:]}"
+
+
+def edit_after_country_code(
+    phone: str, edit: Callable[[str, random.Random], str], rng: random.Random
+) -> str:
+    """edit applied to the number only, so a typo or an O never lands in +30 or 0030."""
+    country_code = COUNTRY_CODE.match(phone).group()
+    return country_code + edit(phone[len(country_code) :], rng)
+
+
+def hyphenated_iban(iban: str) -> str:
+    compact = iban.replace(" ", "")
+    return "-".join(compact[i : i + 4] for i in range(0, len(compact), 4))
+
+
+# (kind, copy, edit) for the ID copies of the synthetic test file.
+ID_COPIES = [
+    ("AFM", "3-3-3 with spaces", lambda afm, _: f"{afm[:3]} {afm[3:6]} {afm[6:]}"),
+    ("AFM", "3-3-3 with dots", lambda afm, _: f"{afm[:3]}.{afm[3:6]}.{afm[6:]}"),
+    ("AFM", "one digit typo", swap_neighbour_digits),
+    ("AFM", "one 0 as letter O", zero_as_letter_o),
+    ("AMKA", "6 + 5 with a space", lambda amka, _: f"{amka[:6]} {amka[6:]}"),
+    ("AMKA", "one digit typo", swap_neighbour_digits),
+    ("AMKA", "one 0 as letter O", zero_as_letter_o),
+    ("IBAN", "lowercase", lambda iban, _: iban.lower()),
+    ("IBAN", "hyphens between groups", lambda iban, _: hyphenated_iban(iban)),
+    ("IBAN", "one digit typo", swap_neighbour_digits),
+    ("IBAN", "one 0 as letter O", zero_as_letter_o),
+    ("PHONE", "3.3.4 with dots", lambda phone, _: phone_with_dots(phone)),
+    ("PHONE", "(+30) in brackets", lambda phone, _: country_code_in_brackets(phone)),
+    ("PHONE", "area code in brackets", lambda phone, _: area_code_in_brackets(phone, "")),
+    ("PHONE", "+30, area code in brackets", lambda phone, _: area_code_in_brackets(phone, "+30 ")),
+    (
+        "PHONE",
+        "one digit typo",
+        lambda phone, rng: edit_after_country_code(phone, swap_neighbour_digits, rng),
+    ),
+    (
+        "PHONE",
+        "one 0 as letter O",
+        lambda phone, rng: edit_after_country_code(phone, zero_as_letter_o, rng),
+    ),
+    ("EMAIL", "[at] for @", lambda email, _: email.replace("@", "[at]")),
+]
+
+
+def edit_spans(
+    record: dict, edit_kind: str, edit: Callable[[str, random.Random], str], rng: random.Random
 ) -> tuple[dict, dict]:
-    """(record, edited record): edit applied to every PERSON span, all spans moved to match."""
+    """(record, edited record): edit applied to each edit_kind span, all spans moved to match."""
     text = record["text"]
     pieces = []
     moved = []
     copied = shift = 0
     for start, end, kind in sorted(record["spans"]):
         old = text[start:end]
-        new = edit(old, rng) if kind == "PERSON" else old
+        new = edit(old, rng) if kind == edit_kind else old
         pieces += [text[copied:start], new]
         moved.append((start + shift, start + shift + len(new), kind, new))
         shift += len(new) - len(old)
@@ -207,18 +308,18 @@ def edit_names(
     return record, {"text": edited, "spans": spans}
 
 
-def changed_names_only(pairs: list[tuple[dict, dict]]) -> list[dict]:
-    """The edited records that have a changed name, with their IDs and only the changed names as
-    gold spans."""
+def changed_spans_only(pairs: list[tuple[dict, dict]], changed_kind: str) -> list[dict]:
+    """The edited records that have a changed span of changed_kind, with their spans of other
+    kinds and only the changed ones of changed_kind as gold spans."""
     kept = []
     for record, edited in pairs:
         spans = [
             new
             for old, new in zip(sorted(record["spans"]), sorted(edited["spans"]), strict=True)
-            if new[2] != "PERSON"
+            if new[2] != changed_kind
             or edited["text"][new[0] : new[1]] != record["text"][old[0] : old[1]]
         ]
-        if any(kind == "PERSON" for _, _, kind in spans):
+        if any(kind == changed_kind for _, _, kind in spans):
             kept.append({**edited, "spans": spans})
     return kept
 
@@ -278,14 +379,14 @@ def main() -> None:
         ):
             pairs, skipped = rewrite_texts(records, rewrite)
             label = f"{file_name} {variant} ({skipped} skipped, length changed)"
-            datasets.append((label, changed_names_only(pairs)))
+            datasets.append((label, changed_spans_only(pairs, "PERSON")))
         for variant, edit in (
             ("one typo per name", add_typo),
             ("look-alike letters", swap_look_alike),
         ):
             rng = random.Random(VARIANT_SEED)
-            pairs = [edit_names(record, edit, rng) for record in records]
-            datasets.append((f"{file_name} {variant}", changed_names_only(pairs)))
+            pairs = [edit_spans(record, "PERSON", edit, rng) for record in records]
+            datasets.append((f"{file_name} {variant}", changed_spans_only(pairs, "PERSON")))
         rng = random.Random(VARIANT_SEED)
         repeated = [
             repeat_first_labelled_name(record, rng)
@@ -295,6 +396,10 @@ def main() -> None:
         repeats.append((f"{file_name} first labelled name repeated", repeated))
         repeats.append((f"{file_name} names the file repeats", real_repeats(records)))
     datasets += [(f"{UNER_ALL[0]} lowercased", lowercased), (SYNTHETIC_TEST[0], synthetic)]
+    for kind, variant, edit in ID_COPIES:
+        rng = random.Random(VARIANT_SEED)
+        pairs = [edit_spans(record, kind, edit, rng) for record in synthetic]
+        datasets.append((f"{SYNTHETIC_TEST[0]} {kind} {variant}", changed_spans_only(pairs, kind)))
 
     detect_names = None
     if args.model_dir:
