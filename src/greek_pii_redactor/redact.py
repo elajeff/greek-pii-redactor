@@ -26,7 +26,7 @@ from greek_pii_redactor.inflect import (
     strip_accents,
 )
 from greek_pii_redactor.names import Names
-from greek_pii_redactor.rules import Span, find_ids, merge_names, to_ascii
+from greek_pii_redactor.rules import EMAIL_AT, Span, find_ids, merge_names, to_ascii
 
 KINDS = ("PERSON", "AFM", "AMKA", "IBAN", "PHONE", "EMAIL")
 PLACEHOLDER_PATTERN = re.compile(rf"\[({'|'.join(KINDS)})_\d+\]")
@@ -147,7 +147,7 @@ def same_person(first: str, second: str) -> bool:
 def id_key(kind: str, surface: str) -> str:
     """The ID read the way find_ids reads it, so two spellings of one ID get the same key."""
     if kind == "EMAIL":
-        return to_ascii(surface).lower()
+        return re.sub(EMAIL_AT, "@", to_ascii(surface)).lower()
     key = to_ascii(surface).replace(" ", "").replace("-", "").upper()
     if kind == "PHONE":
         # +30 and 0030 are the only country codes PHONE_PATTERN takes.

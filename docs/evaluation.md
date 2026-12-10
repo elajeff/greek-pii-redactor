@@ -106,9 +106,9 @@ IDs are found by the rules alone, so the script also makes copies of the whole s
 | Landline as +30 (210) 1234567 | 406 | 0 / 0 / 406 |
 | Phone, two digits swapped | 1024 | 792 / 0 / 232 |
 | Phone, a 0 as O | 599 | 0 / 2 / 597 |
-| Email with [at] for @ | 493 | 0 / 0 / 493 |
+| Email with [at] for @ | 493 | 493 / 0 / 0 |
 
-Spaced ΑΦΜ and ΑΜΚΑ and lowercase or hyphenated IBANs are hidden. A dotted ΑΦΜ isn't, because the rules don't take dots: amounts are written with them, and 425.679.554 € passes the ΑΦΜ check. Every dotted, bracketed or [at] phone and email leaks in full except `(+30)`, which leaves only the 30 visible. A swapped digit hides a ΑΦΜ, ΑΜΚΑ or IBAN only when the new number still passes the check digit by chance (13 ΑΦΜ, 7 ΑΜΚΑ, no IBAN, plus 2 IBANs with an O), while a phone has no check digit and stays hidden unless the swap breaks its 69 or 2 start, as in all 232 that leak. In 2 phones with an O, the digits before the O pass the ΑΦΜ check by chance and get hidden as a ΑΦΜ, such as 694 039 227 in 694 039 227O.
+Spaced ΑΦΜ and ΑΜΚΑ, lowercase or hyphenated IBANs and emails with [at] are hidden. A dotted ΑΦΜ isn't, because the rules don't take dots: amounts are written with them, and 425.679.554 € passes the ΑΦΜ check. Every dotted or bracketed phone leaks in full except `(+30)`, which leaves only the 30 visible. A swapped digit hides a ΑΦΜ, ΑΜΚΑ or IBAN only when the new number still passes the check digit by chance (13 ΑΦΜ, 7 ΑΜΚΑ, no IBAN, plus 2 IBANs with an O), while a phone has no check digit and stays hidden unless the swap breaks its 69 or 2 start, as in all 232 that leak. In 2 phones with an O, the digits before the O pass the ΑΦΜ check by chance and get hidden as a ΑΦΜ, such as 694 039 227 in 694 039 227O.
 
 ## WikiANN el
 
