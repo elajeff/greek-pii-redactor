@@ -11,7 +11,7 @@ It needs a CUDA GPU. The default PyPI torch wheel on Windows is CPU-only, so ins
 .\.venv\Scripts\python.exe -m pip install -e ".[tagger,eval]"
 .\.venv\Scripts\python.exe eval/download_ner.py
 .\.venv\Scripts\python.exe eval/make_synthetic.py --seed 11 --split train --count 2000 --out data/synthetic_train.jsonl
-.\.venv\Scripts\python.exe train/train_tagger.py --base-model FacebookAI/xlm-roberta-large --grad-accumulation 4 --learning-rate 1e-5 --seed 3 --out C:\Users\you\weights\xlmr-person
+.\.venv\Scripts\python.exe train/train_tagger.py --base-model FacebookAI/xlm-roberta-large --grad-accumulation 4 --learning-rate 1e-5 --caps-share 0.25 --seed 3 --out C:\Users\you\weights\xlmr-person
 ```
 
 For example, `.\.venv\Scripts\python.exe train/train_tagger.py --out C:\Users\you\weights\wikiann-only --without-elner --without-synthetic --train-fraction 0.5 --seed 1` trains on half of WikiANN with seed 1.
@@ -20,7 +20,7 @@ The weights stay outside the repo. For the model behind the scores in this repo,
 
 ## Base or large
 
-I trained three seeds each of xlm-roberta-base (learning rate 3e-5, the best of four tried) and xlm-roberta-large (1e-5, the better of two). Mean validation F1, over the WikiANN and elNER validation splits, was 0.930 for base and 0.952 for large, and every large seed scored above every base seed. The published model is the large seed with the highest score. It costs size and speed: 2.1 GB against 1.1 GB, and in one CPU run on the 2000 WikiANN test sentences 172 s against 53 s.
+I trained three seeds each of xlm-roberta-base (learning rate 3e-5, the best of four tried) and xlm-roberta-large (1e-5, the better of two). Mean validation F1, over the WikiANN and elNER validation splits, was 0.930 for base and 0.951 for large, and every large seed scored above every base seed. Large costs size and speed: 2.1 GB against 1.1 GB, and in one CPU run on the 2000 WikiANN test sentences 172 s against 53 s (seed 3 of each). The published model is large with seed 3, the seed with the highest score, trained again with `--caps-share 0.25` so that it leaks fewer names written in capitals (see [the leak counts](evaluation.md#leaks)).
 
 ## What the synthetic sentences add
 
