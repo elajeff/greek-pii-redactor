@@ -18,7 +18,7 @@ I compared the name detection with Presidio (using its Greek spaCy model) and wi
 | --- | --- | --- |
 | Presidio | 1436 | 450 |
 | qwen3:4b-instruct | 1329 | 534 |
-| greek-pii-redactor | 1823 | 115 |
+| greek-pii-redactor | 1808 | 125 |
 
 ### Universal NER, which the tagger didn't train on
 
@@ -28,13 +28,13 @@ The Greek part of Universal NER: 2521 sentences with 509 names.
 | --- | --- | --- |
 | Presidio | 372 | 132 |
 | qwen3:4b-instruct | 371 | 245 |
-| greek-pii-redactor | 466 | 43 |
+| greek-pii-redactor | 467 | 41 |
 
-greek-pii-redactor finds 92% of the names, Presidio and the LLM 73%. Presidio's Greek model was trained on the treebank these sentences come from, though its name labels came from another corpus. With all the text lowercased, greek-pii-redactor still finds 466 of the names, with 52 wrong hits, and Presidio 148, with 122.
+greek-pii-redactor finds 92% of the names, Presidio and the LLM 73%. Presidio's Greek model was trained on the treebank these sentences come from, though its name labels came from another corpus. With all the text lowercased, greek-pii-redactor still finds 464 of the names, with 53 wrong hits, and Presidio 148, with 122.
 
 ### Speed
 
-For the 2000 WikiANN sentences greek-pii-redactor takes 15 seconds on my RTX 5070, about twice Presidio's 7, against the LLM's 71 minutes. Without a GPU it's the slow part: about 3 minutes. The times are averages of three runs, except the LLM, which I ran once. The tagger also comes as 8-bit ONNX, which on the CPU was 5.6 to 6.1 times faster than PyTorch. It finds slightly fewer names: 463 against 466 on Universal NER, and 457 against 466 with that text lowercased. On WikiANN it finds the same number, with 2 more wrong hits. Precision and recall for each dataset, and the commands, are in [docs/evaluation.md](https://github.com/elajeff/greek-pii-redactor/blob/main/docs/evaluation.md).
+For the 2000 WikiANN sentences greek-pii-redactor takes 16 seconds on my RTX 5070, about twice Presidio's 7, against the LLM's 71 minutes. Without a GPU it's the slow part: about 3 minutes. The times are averages of three runs, except the LLM, which I ran once. The tagger also comes as 8-bit ONNX, which on the CPU was 5.9 to 6.0 times faster than PyTorch. It finds slightly fewer names on Universal NER: 458 against 467, and 457 against 464 with that text lowercased. On WikiANN it finds 5 more, with 6 fewer wrong hits. Precision and recall for each dataset, and the commands, are in [docs/evaluation.md](https://github.com/elajeff/greek-pii-redactor/blob/main/docs/evaluation.md).
 
 ## What it does
 
@@ -101,7 +101,7 @@ From the repository root:
 
 ## Limitations
 
-This is a learning project, not a tested privacy tool. Only names and the five ID kinds are replaced: addresses, ID card numbers, dates of birth and the names the tagger misses go to the upstream as they are. All-caps names haven't been tested outside my synthetic sentences. Lowercase ones have, but only as the Universal NER sentences lowercased, not as text people wrote that way. The LLM can rewrite a placeholder. Restore also takes one without brackets (`ΑΦΜ: AFM_1`), but any other change, such as `afm_1` or `AFM 1`, leaves the placeholder in the reply instead of the value. Restore can put a name in the wrong Greek case, and the known cases are listed in [docs/restore.md](https://github.com/elajeff/greek-pii-redactor/blob/main/docs/restore.md#known-limits). The proxy has no streaming and no tools, and training the tagger needs a CUDA GPU.
+This is a learning project, not a tested privacy tool. Only names and the five ID kinds are replaced: addresses, ID card numbers, dates of birth and the names the tagger misses go to the upstream as they are. Names in capitals or in lowercase have only been tested as copies of the Universal NER and synthetic sentences, not as text people wrote that way, and in capitals more of them leak than as written. The LLM can rewrite a placeholder. Restore also takes one without brackets (`ΑΦΜ: AFM_1`), but any other change, such as `afm_1` or `AFM 1`, leaves the placeholder in the reply instead of the value. Restore can put a name in the wrong Greek case, and the known cases are listed in [docs/restore.md](https://github.com/elajeff/greek-pii-redactor/blob/main/docs/restore.md#known-limits). The proxy has no streaming and no tools, and training the tagger needs a CUDA GPU.
 
 ## License
 
