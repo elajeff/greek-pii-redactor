@@ -22,6 +22,8 @@ from greek_pii_redactor.rules import Span, find_ids, whole_words
         ("+30 691 234 5678", "PHONE"),
         ("0030-210-123-4567", "PHONE"),
         ("210 12 34 567", "PHONE"),
+        ("(2310) 123456", "PHONE"),
+        ("(+30) 694.123.4567", "PHONE"),
         ("maria.papa+work@example.gr", "EMAIL"),
         ("info[at]eg.gov.gr", "EMAIL"),
         ("info (AT) eg.gov.gr", "EMAIL"),
@@ -61,6 +63,11 @@ def test_rejects_failed_validation(text: str) -> None:
     ],
 )
 def test_ignores_digits_inside_longer_run(text: str) -> None:
+    assert find_ids(text) == []
+
+
+@pytest.mark.parametrize("text", ["2.345.678.901 €", "Physica A 388 (2009) 764-774"])
+def test_ignores_amounts_and_references_shaped_like_phones(text: str) -> None:
     assert find_ids(text) == []
 
 

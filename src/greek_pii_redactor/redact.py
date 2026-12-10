@@ -150,8 +150,9 @@ def id_key(kind: str, surface: str) -> str:
         return re.sub(EMAIL_AT, "@", to_ascii(surface)).lower()
     key = to_ascii(surface).replace(" ", "").replace("-", "").upper()
     if kind == "PHONE":
-        # +30 and 0030 are the only country codes PHONE_PATTERN takes.
-        return key.removeprefix("+30").removeprefix("0030")
+        # +30 and 0030 are the only country codes PHONE_PATTERN takes. Brackets and dots go too,
+        # so (210) 1234567 and 210.123.4567 read as 2101234567.
+        return re.sub(r"[().]", "", key).removeprefix("+30").removeprefix("0030")
     return key
 
 

@@ -113,6 +113,10 @@ def test_a_bare_genitive_article_does_not_keep_two_mentions_apart() -> None:
             "Call 6912345678, +30 6912345678 or 0030 691 234 5678.",
             "Call [PHONE_1], [PHONE_1] or [PHONE_1].",
         ),
+        (
+            "Call (210) 1234567, 210.123.4567 or (+30) 210 1234567.",
+            "Call [PHONE_1], [PHONE_1] or [PHONE_1].",
+        ),
         ("Tax ID 123456783 or １２３４５６７８３.", "Tax ID [AFM_1] or [AFM_1]."),
         (
             "IBAN GR1601101250000000012300695, mail Nikos@Example.gr and nikos@example.gr.",
