@@ -1,3 +1,5 @@
+import time
+
 import pytest
 
 from greek_pii_redactor.redact import redact, restore
@@ -86,6 +88,18 @@ def test_one_placeholder_for_an_iban_in_either_case() -> None:
     redacted, placeholders = redact(text)
     assert redacted == "IBAN [IBAN_1] ή [IBAN_1]."
     assert restore("Το [IBAN_1].", placeholders) == "Το gr16 0110 1250 0000 0001 2300 695."
+
+
+def test_long_run_without_an_email_is_fast() -> None:
+    # Trying each start in the run against the rest of it takes seconds here; linear matching
+    # takes milliseconds.
+    started = time.perf_counter()
+    assert find_ids("a" * 50_000) == []
+    assert time.perf_counter() - started < 1
+
+
+def test_finds_email_starting_where_the_one_before_ends() -> None:
+    assert find_ids("a@b.gr-mary@c.gr") == [Span(0, 6, "EMAIL"), Span(6, 16, "EMAIL")]
 
 
 def test_overlapping_matches_keep_highest_priority() -> None:
