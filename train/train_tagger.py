@@ -10,8 +10,9 @@ sentences. With --without-elner, WikiANN validation alone picks it. Training sto
 epochs without a gain. Needs a CUDA GPU.
 
 Each epoch a fresh seeded share of the training sentences (--lowercase-share, 0 turns it off) is
-lowercased with the same spans, so the tagger also sees names without capital letters. Validation
-stays cased.
+lowercased with the same spans, so the tagger also sees names without capital letters.
+--caps-share writes another share in capitals without accents (off by default). A sentence is used
+in one of the three forms per epoch. Validation stays cased.
 
 --learning-rate sets the peak learning rate. --grad-accumulation N splits each batch into
 micro-batches of BATCH_SIZE / N with one optimizer step per batch, so the step count and the
@@ -45,6 +46,7 @@ from transformers import (
     get_linear_schedule_with_warmup,
 )
 
+from greek_pii_redactor.inflect import strip_accents
 from greek_pii_redactor.rules import Span
 from greek_pii_redactor.tagger import (
     BEGIN,
@@ -214,6 +216,12 @@ def main() -> None:
         help="share of the training sentences lowercased each epoch, in [0, 1]",
     )
     parser.add_argument(
+        "--caps-share",
+        type=float,
+        default=0.0,
+        help="share of the training sentences in capitals without accents each epoch, in [0, 1]",
+    )
+    parser.add_argument(
         "--leave-out-fold",
         type=int,
         choices=range(FOLDS),
@@ -226,6 +234,13 @@ def main() -> None:
         parser.error("--leave-out-fold cannot be combined with --train-fraction")
     if not 0 <= args.lowercase_share <= 1:
         parser.error(f"--lowercase-share {args.lowercase_share} is outside [0, 1]")
+    if not 0 <= args.caps_share <= 1:
+        parser.error(f"--caps-share {args.caps_share} is outside [0, 1]")
+    if args.lowercase_share + args.caps_share > 1:
+        parser.error(
+            f"--lowercase-share {args.lowercase_share} and --caps-share {args.caps_share} add up "
+            "to more than 1"
+        )
 
     if not torch.cuda.is_available():
         raise SystemExit("No CUDA GPU found. Training on the CPU is not supported.")
@@ -252,11 +267,21 @@ def main() -> None:
         else record
         for record in train_records
     ]
+    # Separate combining marks (mostly accents) drop out and ß becomes SS, which would shift the
+    # spans too, so those sentences stay cased.
+    capitals_records = [
+        {**record, "text": strip_accents(record["text"]).upper()}
+        if len(strip_accents(record["text"]).upper()) == len(record["text"])
+        else record
+        for record in train_records
+    ]
     tokenizer = AutoTokenizer.from_pretrained(args.base_model)
     train_encoded = tokenize(tokenizer, train_records)
     lowercased_encoded = tokenize(tokenizer, lowercased_records)
+    capitals_encoded = tokenize(tokenizer, capitals_records)
     print_unreproducible_share("train", train_records, train_encoded)
     print_unreproducible_share("lowercased train", lowercased_records, lowercased_encoded)
+    print_unreproducible_share("capitals train", capitals_records, capitals_encoded)
     print_unreproducible_share(
         "WikiANN validation", wikiann_validation, tokenize(tokenizer, wikiann_validation)
     )
@@ -267,6 +292,7 @@ def main() -> None:
 
     examples = encode(train_records, train_encoded)
     lowercased_examples = encode(lowercased_records, lowercased_encoded)
+    capitals_examples = encode(capitals_records, capitals_encoded)
     model = AutoModelForTokenClassification.from_pretrained(
         args.base_model, num_labels=len(LABELS), id2label=dict(enumerate(LABELS))
     ).to("cuda")
@@ -285,11 +311,20 @@ def main() -> None:
     best_epoch = 0
     for epoch in range(1, MAX_EPOCHS + 1):
         model.train()
-        # Drawn again every epoch, so a sentence can be seen both cased and lowercased.
-        epoch_examples = [
-            lowercased if random.random() < args.lowercase_share else cased
-            for cased, lowercased in zip(examples, lowercased_examples, strict=True)
-        ]
+        # Drawn again every epoch, so a sentence can be seen in each form over the epochs. One
+        # draw per sentence picks the form, so --caps-share 0 draws the same epochs as
+        # lowercasing alone.
+        epoch_examples = []
+        for cased, lowercased, capitals in zip(
+            examples, lowercased_examples, capitals_examples, strict=True
+        ):
+            draw = random.random()
+            if draw < args.lowercase_share:
+                epoch_examples.append(lowercased)
+            elif draw < args.lowercase_share + args.caps_share:
+                epoch_examples.append(capitals)
+            else:
+                epoch_examples.append(cased)
         random.shuffle(epoch_examples)
         loss_sum = 0.0
         batches = 0
@@ -358,6 +393,7 @@ def main() -> None:
             "without_synthetic": args.without_synthetic,
             "train_fraction": args.train_fraction,
             "lowercase_share": args.lowercase_share,
+            "caps_share": args.caps_share,
             "leave_out_fold": args.leave_out_fold,
             "train_records": len(train_records),
             "best_epoch": best_epoch,
