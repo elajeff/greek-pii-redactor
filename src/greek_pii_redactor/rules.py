@@ -51,10 +51,31 @@ def whole_words(text: str, spans: list[Span]) -> list[Span]:
     return merge_names(widened)
 
 
-AFM_PATTERN = re.compile(rf"(?<!\d)\d{{{AFM_DIGITS}}}(?!\d)")
-AMKA_PATTERN = re.compile(rf"(?<!\d)\d{{{AMKA_DIGITS}}}(?!\d)")
+# A space or hyphen may split a ΑΦΜ or ΑΜΚΑ into groups, and an IBAN may have one between its
+# groups; find_ids removes them before the check. Not a dot: amounts are written with dots, and
+# 425.679.554 € passes the ΑΦΜ check.
+ID_SEPARATOR = "[ -]"
+# Shorter groups are dates, times and lists of small numbers: «12-01-2024 9» passes the ΑΦΜ check
+# and «12-01-2024 118» the ΑΜΚΑ check.
+MIN_ID_GROUP = 3
+
+
+def digits_pattern(count: int) -> re.Pattern:
+    """count digits, run together or with separators. With separators, a digit one separator
+    away also counts as part of the number, so «1 234 567 890» gives no ΑΦΜ. Run together, only a
+    digit right next to it does, so «123456783 094014298» is two ΑΦΜ."""
+    return re.compile(
+        rf"(?<!\d)(?:\d{{{count}}}(?!\d)"
+        rf"|(?<!\d{ID_SEPARATOR})\d(?:{ID_SEPARATOR}?\d){{{count - 1}}}(?!{ID_SEPARATOR}?\d))"
+    )
+
+
+AFM_PATTERN = digits_pattern(AFM_DIGITS)
+AMKA_PATTERN = digits_pattern(AMKA_DIGITS)
+# Lowercase spelled out: re.IGNORECASE would also match the Kelvin sign, which iban_is_valid
+# can't read.
 IBAN_PATTERN = re.compile(
-    r"(?<![0-9A-Za-z])GR\d{2}(?: ?[0-9A-Z]{4}){5} ?[0-9A-Z]{3}(?![0-9A-Za-z])"
+    r"(?<![0-9A-Za-z])[Gg][Rr]\d{2}(?:[ -]?[0-9A-Za-z]{4}){5}[ -]?[0-9A-Za-z]{3}(?![0-9A-Za-z])"
 )
 EMAIL_PATTERN = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}")
 # Mobile 69 + 8 digits, landline 2 + 9 digits; a space or hyphen may sit between any two digits.
@@ -102,7 +123,6 @@ def amka_is_valid(digits: str) -> bool:
 
 
 def iban_is_valid(iban: str) -> bool:
-    iban = iban.replace(" ", "")
     if len(iban) != IBAN_LENGTH:
         return False
     rearranged = iban[4:] + iban[:4]
@@ -131,7 +151,11 @@ def find_ids(text: str) -> list[Span]:
             span = Span(match.start(), match.end(), kind)
             if 1 in claimed[span.start : span.end]:
                 continue
-            valid = kind not in VALIDATORS or VALIDATORS[kind](match.group())
+            groups = re.split(ID_SEPARATOR, match.group())
+            if kind in ("AFM", "AMKA") and min(len(group) for group in groups) < MIN_ID_GROUP:
+                continue
+            compact = "".join(groups)
+            valid = kind not in VALIDATORS or VALIDATORS[kind](compact)
             # A mistyped IBAN still claims its text, or its digit groups would match as phones.
             if valid or kind == "IBAN":
                 claimed[span.start : span.end] = b"\x01" * (span.end - span.start)
