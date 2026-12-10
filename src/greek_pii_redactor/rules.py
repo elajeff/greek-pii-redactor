@@ -87,8 +87,16 @@ EMAIL_PATTERN = re.compile(rf"[\w.+-]++(?:{EMAIL_AT})[\w-]+(?:\.[\w-]+)*\.[A-Za-
 # the run matches only if the run's first character does.
 EMAIL_FROM_RUN_START = re.compile(rf"(?<![\w.+-]){EMAIL_PATTERN.pattern}")
 # Mobile 69 + 8 digits, landline 2 + 9 digits; a space or hyphen may sit between any two digits.
+# The country code may be in brackets, (+30), and so may a landline's 3- to 5-digit area code,
+# (2310) 123456. Area codes start with 21 to 28, so the year in a reference like (2012) 755-767
+# isn't one. Dots only in 3.3.4 groups, 694.123.4567, and not inside a longer dotted number: with
+# dots anywhere, amounts like 2.345.678.901, IP addresses like 245.66.91.136 and dates with a time
+# like 26.10.12.10.50 match.
 PHONE_PATTERN = re.compile(
-    r"(?<!\d)(?:(?:\+30|0030)[ -]?)?(?:69(?:[ -]?\d){8}|2(?:[ -]?\d){9})(?!\d)"
+    r"(?<!\d)(?:(?:\+30|0030|\((?:\+30|0030)\))[ -]?)?"
+    r"(?:69(?:[ -]?\d){8}|2(?:[ -]?\d){9}"
+    r"|\((?:2[1-8]\d\)(?:[ -]?\d){7}|2[1-8]\d{2}\)(?:[ -]?\d){6}|2[1-8]\d{3}\)(?:[ -]?\d){5})"
+    r"|(?<!\d\.)(?:69|2\d)\d\.\d{3}\.\d{4}(?!\.\d))(?!\d)"
 )
 
 
