@@ -77,7 +77,11 @@ AMKA_PATTERN = digits_pattern(AMKA_DIGITS)
 IBAN_PATTERN = re.compile(
     r"(?<![0-9A-Za-z])[Gg][Rr]\d{2}(?:[ -]?[0-9A-Za-z]{4}){5}[ -]?[0-9A-Za-z]{3}(?![0-9A-Za-z])"
 )
-EMAIL_PATTERN = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}")
+# @ may be written [at] or (at), any case, with or without a space on each side. A Greek
+# public-sector page writes x[at]eg.gov.gr. The local part gives nothing back (++): no form of @
+# starts with one of its characters, and backtracking over a long run of them is slow.
+EMAIL_AT = r"@| ?(?:\[[Aa][Tt]\]|\([Aa][Tt]\)) ?"
+EMAIL_PATTERN = re.compile(rf"[\w.+-]++(?:{EMAIL_AT})[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{{2,}}")
 # Mobile 69 + 8 digits, landline 2 + 9 digits; a space or hyphen may sit between any two digits.
 PHONE_PATTERN = re.compile(
     r"(?<!\d)(?:(?:\+30|0030)[ -]?)?(?:69(?:[ -]?\d){8}|2(?:[ -]?\d){9})(?!\d)"

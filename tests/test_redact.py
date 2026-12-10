@@ -118,6 +118,7 @@ def test_a_bare_genitive_article_does_not_keep_two_mentions_apart() -> None:
             "IBAN GR1601101250000000012300695, mail Nikos@Example.gr and nikos@example.gr.",
             "IBAN [IBAN_1], mail [EMAIL_1] and [EMAIL_1].",
         ),
+        ("Mail info[at]eg.gov.gr or INFO@eg.gov.gr.", "Mail [EMAIL_1] or [EMAIL_1]."),
     ],
 )
 def test_same_id_shares_a_placeholder(text: str, expected: str) -> None:

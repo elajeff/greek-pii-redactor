@@ -21,6 +21,8 @@ from greek_pii_redactor.rules import Span, find_ids, whole_words
         ("0030-210-123-4567", "PHONE"),
         ("210 12 34 567", "PHONE"),
         ("maria.papa+work@example.gr", "EMAIL"),
+        ("info[at]eg.gov.gr", "EMAIL"),
+        ("info (AT) eg.gov.gr", "EMAIL"),
     ],
 )
 def test_finds_valid_id(text: str, kind: str) -> None:
