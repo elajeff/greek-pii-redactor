@@ -8,7 +8,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.testclient import TestClient
 
-from greek_pii_redactor.proxy import create_app
+from greek_pii_redactor.proxy import MAX_BODY_BYTES, create_app
 from greek_pii_redactor.rules import Span
 
 NAME = "Νίκος Παπαδόπουλος"
@@ -177,6 +177,21 @@ def test_malformed_requests_give_400_and_are_not_forwarded(raw_body: bytes) -> N
         )
     assert response.status_code == 400
     assert received == []
+
+
+@pytest.mark.parametrize(
+    "size, status, forwarded", [(MAX_BODY_BYTES, 200, 1), (MAX_BODY_BYTES + 1, 413, 0)]
+)
+def test_body_up_to_the_size_limit_is_forwarded_and_over_it_gives_413(
+    size: int, status: int, forwarded: int
+) -> None:
+    upstream, received = fake_upstream()
+    empty = b'{"messages": [{"role": "user", "content": ""}]}'
+    body = empty.replace(b'""', b'"' + b"a" * (size - len(empty)) + b'"')
+    with proxy_to(httpx.ASGITransport(app=upstream)) as proxy:
+        response = proxy.post("/v1/chat/completions", content=body)
+    assert response.status_code == status
+    assert len(received) == forwarded
 
 
 @pytest.mark.parametrize(
