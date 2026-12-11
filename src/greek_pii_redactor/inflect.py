@@ -75,6 +75,8 @@ EXCLUDED_NAMES = {
     "Τσιωλξ", "Ζηναϊς", "Ροδόφλος",
 }  # fmt: skip
 TONOS = "\u0301"
+# Polytonic text (Ἰησοῦς) also uses the grave and the circumflex.
+ACCENT_MARKS = {TONOS, "\u0300", "\u0342"}
 DIAERESIS_MARK = "\u0308"
 # Greek words are accented on one of the last three syllables.
 ACCENT_REACH = 3
@@ -396,10 +398,10 @@ def accents_by_plain_form() -> dict[str, set[str]]:
 
 
 def needs_accent(token: str) -> bool:
-    """A token with no tonos. A diaeresis alone is not an accent, and Greek does not accent a
-    one-syllable word."""
-    no_tonos = TONOS not in unicodedata.normalize("NFD", token)
-    return no_tonos and len(syllables(token.lower(), False)) > 1
+    """A token with no accent mark. A diaeresis alone is not an accent, and Greek does not accent
+    a one-syllable word."""
+    no_accent = ACCENT_MARKS.isdisjoint(unicodedata.normalize("NFD", token))
+    return no_accent and len(syllables(token.lower(), False)) > 1
 
 
 def is_listed(token: str) -> bool:
