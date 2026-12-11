@@ -20,6 +20,8 @@ What it refuses with a 400, without forwarding anything:
 
 Message text and `stop` strings are redacted. Text parts in the same message are joined without a separator and sent as one text part so names and IDs split between parts can be found. `model` is sent as it is.
 
+In the reply, the message `content` is restored, whether it's a string or a list of parts; in a list only the `text` parts are. A `thinking` part (Mistral's reasoning trace), `refusal` and `reasoning_content` keep their placeholders.
+
 If the upstream can't be reached it answers 502 with only the error type. Requests are redacted one at a time. `eval/latency.py` measures the time the proxy adds per request against an in-process fake upstream.
 
 ## Command line

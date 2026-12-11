@@ -1,3 +1,4 @@
+import json
 import re
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -109,6 +110,20 @@ def test_redacts_names_and_ids_split_across_text_parts() -> None:
     ]
     reply = response.json()["choices"][0]["message"]["content"]
     assert f"Ο {NAME}, email {EMAIL}." in reply
+
+
+def test_text_parts_of_a_reply_are_restored() -> None:
+    # Mistral's reasoning models answer with a list of parts, mixing "thinking" and "text".
+    content = [
+        {"type": "thinking", "thinking": [{"type": "text", "text": "[PERSON_1]"}]},
+        {"type": "text", "text": "Noted: [PERSON_1]."},
+    ]
+    reply = json.dumps({"choices": [{"message": {"role": "assistant", "content": content}}]})
+    request = {"messages": [{"role": "user", "content": MESSAGE}]}
+    with proxy_to(reply_with(reply.encode())) as proxy:
+        response = proxy.post("/v1/chat/completions", json=request)
+    parts = response.json()["choices"][0]["message"]["content"]
+    assert parts[1] == {"type": "text", "text": f"Noted: {NAME}."}
 
 
 def test_unreachable_upstream_gives_502_without_the_request_text() -> None:
