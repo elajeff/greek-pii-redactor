@@ -40,6 +40,8 @@ from greek_pii_redactor.rules import Span
 
 # Local models can take a while to answer; this only stops a hung upstream from holding a request.
 UPSTREAM_TIMEOUT_SECONDS = 120
+# Requests are redacted one at a time, so one huge body would hold up every other request.
+MAX_BODY_BYTES = 2_000_000
 ALLOWED_FIELDS = (
     "model",
     "messages",
@@ -179,8 +181,14 @@ def create_app(
 
     @app.post("/v1/chat/completions")
     async def chat_completions(request: Request) -> Response:
+        # Counted while reading: a chunked request has no Content-Length.
+        raw_body = bytearray()
+        async for chunk in request.stream():
+            raw_body += chunk
+            if len(raw_body) > MAX_BODY_BYTES:
+                return error_response(413, f"request body is over {MAX_BODY_BYTES} bytes")
         try:
-            body = json.loads(await request.body(), parse_constant=reject_constant)
+            body = json.loads(raw_body, parse_constant=reject_constant)
         except ValueError:
             return error_response(400, "request body is not valid JSON")
         if not isinstance(body, dict):

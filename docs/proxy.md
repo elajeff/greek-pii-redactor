@@ -18,6 +18,8 @@ What it refuses with a 400, without forwarding anything:
 - message keys other than `role` and `content`, a role other than `system`, `developer`, `user` and `assistant`, a `content` that is null, and parts other than `{"type": "text", "text": ...}`
 - a message that already contains a placeholder
 
+A body over 2,000,000 bytes (`MAX_BODY_BYTES`) gets a 413 instead and isn't forwarded either.
+
 Message text and `stop` strings are redacted. Text parts in the same message are joined without a separator and sent as one text part so names and IDs split between parts can be found. `model` is sent as it is.
 
 In the reply, the message `content` is restored, whether it's a string or a list of parts; in a list only the `text` parts are. A `thinking` part (Mistral's reasoning trace), `refusal` and `reasoning_content` keep their placeholders.
