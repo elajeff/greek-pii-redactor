@@ -227,8 +227,17 @@ def create_app(
             return error_response(502, "the upstream reply is not a chat completion")
         for choice in choices:
             message = choice["message"]
-            if isinstance(message.get("content"), str):
-                message["content"] = restore(message["content"], placeholders, names)
+            content = message.get("content")
+            if isinstance(content, str):
+                message["content"] = restore(content, placeholders, names)
+            elif isinstance(content, list):
+                for part in content:
+                    if (
+                        isinstance(part, dict)
+                        and part.get("type") == "text"
+                        and isinstance(part.get("text"), str)
+                    ):
+                        part["text"] = restore(part["text"], placeholders, names)
         # Not JSONResponse: it writes UTF-8, which fails on a lone surrogate the upstream may send.
         return Response(
             json.dumps(reply), status_code=upstream.status_code, media_type="application/json"
