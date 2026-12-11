@@ -524,6 +524,12 @@ def pick_form(forms: list[dict[str, str]], word: str, names: Names | None) -> st
 
 
 def restore(reply: str, placeholders: Placeholders, names: Names | None = None) -> str:
+    # A tag can span lines, and browsers drop line breaks from a URL. Where a tag, comment or raw
+    # text ends is easy to get wrong, so no placeholder after the first `<` followed by an ASCII
+    # letter, `!`, `?` or `/` is restored.
+    first_tag = re.search("<[a-zA-Z!?/]", reply)
+    tags_start = first_tag.start() if first_tag else len(reply)
+
     def original(match: re.Match[str]) -> str:
         # A chat UI can load the images it renders, so a value restored into a URL is sent to
         # that site. Anything earlier on the line that may start a URL or a tag blocks it, with
@@ -539,7 +545,7 @@ def restore(reply: str, placeholders: Placeholders, names: Names | None = None) 
             for marker in ("//", "www.", "](", "<", "http:", "https:")
         )
         forms = placeholders.get(f"[{match.group(2)}]")
-        if forms is None or in_url:
+        if forms is None or in_url or match.start() > tags_start:
             # Brackets off, so the next turn of a chat does not trip redact's placeholder check.
             return match.group(2)
         if match.group(3) == "PERSON":
