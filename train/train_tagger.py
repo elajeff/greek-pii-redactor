@@ -53,6 +53,7 @@ from greek_pii_redactor.tagger import (
     INSIDE,
     LABELS,
     MAX_LENGTH,
+    ONNX_FILE,
     OUTSIDE,
     decode_spans,
     tag_texts,
@@ -241,6 +242,9 @@ def main() -> None:
             f"--lowercase-share {args.lowercase_share} and --caps-share {args.caps_share} add up "
             "to more than 1"
         )
+    # load_tagger prefers ONNX_FILE, so the old int8 model would be served instead of this one.
+    if (args.out / ONNX_FILE).is_file():
+        parser.error(f"{args.out} already holds {ONNX_FILE}; train into a folder without it")
 
     if not torch.cuda.is_available():
         raise SystemExit("No CUDA GPU found. Training on the CPU is not supported.")
