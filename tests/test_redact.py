@@ -404,6 +404,12 @@ def test_restore_of_a_foreign_name(text: str, name: str, reply: str, expected: s
     assert restore(reply, placeholders) == expected
 
 
+def test_restore_of_a_polytonic_name() -> None:
+    # ῦ has a circumflex, not a tonos, and the rules have no ending for -οῦς.
+    _, placeholders = redact("Ο Ἰησοῦς ήρθε.", find_names("Ἰησοῦς"))
+    assert restore("Το σπίτι του [PERSON_1].", placeholders) == "Το σπίτι του Ἰησοῦς."
+
+
 @pytest.mark.parametrize(
     "text, name, reply, expected",
     [
