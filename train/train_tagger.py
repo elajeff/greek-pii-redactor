@@ -334,17 +334,20 @@ def main() -> None:
         batches = 0
         for first in range(0, len(epoch_examples), BATCH_SIZE):
             step_examples = epoch_examples[first : first + BATCH_SIZE]
-            # Gradients of the micro-batches add up, so the step sees the mean of their losses.
-            micro_starts = range(0, len(step_examples), micro_size)
-            for micro_first in micro_starts:
+            # Gradients of the micro-batches add up. Each micro-batch loss is a mean over its own
+            # labelled tokens, so scaling it by its share of the step's labelled tokens gives the
+            # mean over the whole step, as one batch of 32 would.
+            step_tokens = sum(tag != IGNORE for _, tags in step_examples for tag in tags)
+            for micro_first in range(0, len(step_examples), micro_size):
                 batch = make_batch(
                     step_examples[micro_first : micro_first + micro_size], tokenizer.pad_token_id
                 )
+                micro_share = (batch["labels"] != IGNORE).sum().item() / step_tokens
                 batch = {name: tensor.to("cuda") for name, tensor in batch.items()}
                 # bf16 is native on the RTX 5070, halves activation memory and needs no loss
                 # scaling.
                 with torch.autocast("cuda", dtype=torch.bfloat16):
-                    loss = model(**batch).loss / len(micro_starts)
+                    loss = model(**batch).loss * micro_share
                 loss.backward()
                 loss_sum += loss.item()
             torch.nn.utils.clip_grad_norm_(model.parameters(), MAX_GRAD_NORM)
