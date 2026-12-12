@@ -4,6 +4,7 @@ The known cases where restore gets the Greek wrong are in docs/restore.md.
 """
 
 import html
+import math
 import re
 import unicodedata
 from bisect import bisect_right
@@ -38,6 +39,10 @@ REPLY_PLACEHOLDER_PATTERN = re.compile(rf"(\[)?\b(({'|'.join(KINDS)})_\d+)\b(?(1
 
 # A one-letter stem would join unrelated names; Ζωή/Ζωής and Άρης/Άρη have two.
 MIN_STEM = 2
+# Restore inflects every accent reading of a name, around 1 ms each with a names dir, so this
+# keeps it to a fraction of a second. Four unaccented tokens of three or more syllables that
+# aren't in the name lists give 81.
+MAX_ACCENT_READINGS = 150
 # Case endings of one declension, normalised. Endings only match inside one group, so names with
 # the same stem but different declensions (Νίκος, Νίκη, Νίκου/Νίκης) stay separate people.
 ENDING_GROUPS = [
@@ -323,7 +328,8 @@ def redact(
 
 def accent_readings(name: str, guess_accents: bool) -> list[str]:
     """The name in lowercase where it was in capitals, because the ending rules match lowercase.
-    With guess_accents, once for each accent its unaccented tokens can have."""
+    With guess_accents, once for each accent its unaccented tokens can have, unless that is more
+    than MAX_ACCENT_READINGS: then unlisted tokens are read as written."""
     # NFC, because upper() writes ΐ as Ι with two combining marks, lower() keeps the marks
     # separate, and the rules only know the single character ΐ.
     tokens = [
@@ -332,9 +338,14 @@ def accent_readings(name: str, guess_accents: bool) -> list[str]:
     ]
     if not guess_accents:
         return [" ".join(tokens)]
-    return [
-        " ".join(reading) for reading in product(*[accent_candidates(token) for token in tokens])
-    ]
+    candidates = [accent_candidates(token) for token in tokens]
+    if math.prod(map(len, candidates)) > MAX_ACCENT_READINGS:
+        # Too many to try: an unlisted token is read as written, a listed one keeps its accents.
+        candidates = [
+            accents if is_listed(token) else [token]
+            for token, accents in zip(tokens, candidates, strict=True)
+        ]
+    return [" ".join(reading) for reading in product(*candidates)]
 
 
 def fits_foreign_rule(seen: str, nominative_name: str) -> bool:
@@ -477,7 +488,8 @@ def derive_form(
     after_title = any(context and context.after_title for context in contexts)
     inflect = names.inflect_name if names else inflect_name
     # Three tries, each only if the one before found nothing. First every accent the name could
-    # have, and the text is used only if all give the same.
+    # have, and the text is used only if all give the same. Over MAX_ACCENT_READINGS, unlisted
+    # tokens are read as written.
     candidates = nominative_candidates(forms, contexts, gender, True, names)
     for seen, readings in skip_shorter(candidates):
         form = agreed_form(seen, readings, case, gender, after_title, inflect)

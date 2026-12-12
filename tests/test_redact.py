@@ -1,4 +1,5 @@
 import re
+import time
 from collections.abc import Callable
 
 import pytest
@@ -408,6 +409,16 @@ def test_restore_of_a_polytonic_name() -> None:
     # ῦ has a circumflex, not a tonos, and the rules have no ending for -οῦς.
     _, placeholders = redact("Ο Ἰησοῦς ήρθε.", find_names("Ἰησοῦς"))
     assert restore("Το σπίτι του [PERSON_1].", placeholders) == "Το σπίτι του Ἰησοῦς."
+
+
+def test_restore_of_a_long_unaccented_name_is_fast() -> None:
+    # Ten unaccented tokens have 3**10 accent readings; inflecting them all takes seconds.
+    name = " ".join(["ΚΑΡΑΜΠΕΤΣΟΣ"] * 10)
+    _, placeholders = redact(f"Ο {name} ήρθε.", find_names(name))
+    started = time.perf_counter()
+    restored = restore("Είδα τον [PERSON_1].", placeholders)
+    assert time.perf_counter() - started < 1
+    assert restored == f"Είδα τον {' '.join(['ΚΑΡΑΜΠΕΤΣΟ'] * 10)}."
 
 
 @pytest.mark.parametrize(
