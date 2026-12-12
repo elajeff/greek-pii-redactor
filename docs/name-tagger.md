@@ -16,7 +16,7 @@ It needs a CUDA GPU. The default PyPI torch wheel on Windows is CPU-only, so ins
 
 For example, `.\.venv\Scripts\python.exe train/train_tagger.py --out C:\Users\you\weights\wikiann-only --without-elner --without-synthetic --train-fraction 0.5 --seed 1` trains on half of WikiANN with seed 1.
 
-The weights stay outside the repo. For the model behind the scores in this repo, download the [published tagger](https://huggingface.co/elajeff/greek-pii-redactor-ner) and pass its folder to `--model-dir` of the eval scripts, the CLI and the proxy. The training command above is the one behind it. Training on a GPU isn't exactly repeatable, so running it again gives a slightly different model.
+The weights stay outside the repo. For the model behind the scores in this repo, download the [published tagger](https://huggingface.co/elajeff/greek-pii-redactor-ner) and pass its folder to `--model-dir` of the eval scripts, the CLI and the proxy. The training command above is the one behind it, except that the published model was trained before the training loop weighted each micro-batch by its labelled tokens (before, each counted the same). Training on a GPU isn't exactly repeatable, so running it again gives a slightly different model.
 
 ## Base or large
 

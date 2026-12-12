@@ -1,6 +1,6 @@
 # Evaluation
 
-Exact-span precision and recall, apart from the leak counts: a span counts only if start, end and kind all match. Every number here comes from the script named with it, run on my machine (RTX 5070). The tagger is the published one: xlm-roberta-large trained with `train/train_tagger.py --base-model FacebookAI/xlm-roberta-large --grad-accumulation 4 --learning-rate 1e-5 --caps-share 0.25 --seed 3` on WikiANN, elNER and the synthetic train file (`eval/make_synthetic.py --seed 11 --split train --count 2000`).
+Exact-span precision and recall, apart from the leak counts: a span counts only if start, end and kind all match. Every number here comes from the script named with it, run on my machine (RTX 5070). The tagger is the published one: xlm-roberta-large trained with `train/train_tagger.py --base-model FacebookAI/xlm-roberta-large --grad-accumulation 4 --learning-rate 1e-5 --caps-share 0.25 --seed 3` on WikiANN, elNER and the synthetic train file (`eval/make_synthetic.py --seed 11 --split train --count 2000`). It was trained before the training loop weighted each micro-batch by its labelled tokens.
 
 ## Detectors
 
