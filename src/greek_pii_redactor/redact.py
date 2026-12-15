@@ -541,23 +541,37 @@ def restore(reply: str, placeholders: Placeholders, names: Names | None = None) 
     # letter, `!`, `?` or `/` is restored.
     first_tag = re.search("<[a-zA-Z!?/]", reply)
     tags_start = first_tag.start() if first_tag else len(reply)
+    # A line is read once, a piece per placeholder, not again from its start for each one. A piece
+    # starts at the placeholder before it, so a `](` made of its `]` is in the piece.
+    piece_start = 0
+    line_in_url = False
 
-    def original(match: re.Match[str]) -> str:
-        # A chat UI can load the images it renders, so a value restored into a URL is sent to
-        # that site. Anything earlier on the line that may start a URL or a tag blocks it, with
-        # entities decoded, as markdown and HTML decode them in URLs. The line is checked in two
-        # views: `\` as `/`, as browsers read it in a URL, and `\` dropped, as markdown drops it
-        # before punctuation (`http\:x.gr` is `http:x.gr`). `http:x.gr` with no slashes still
+    def has_marker(text: str) -> bool:
+        # Entities are decoded, as markdown and HTML decode them in URLs. The text is checked in
+        # two views: `\` as `/`, as browsers read it in a URL, and `\` dropped, as markdown drops
+        # it before punctuation (`http\:x.gr` is `http:x.gr`). `http:x.gr` with no slashes still
         # loads from x.gr on an https page, and `https:x.gr` on an http one.
-        line_start = reply.rfind("\n", 0, match.start()) + 1
-        line = html.unescape(reply[line_start : match.start()]).lower()
-        in_url = any(
+        decoded = html.unescape(text).lower()
+        return any(
             marker in view
-            for view in (line.replace("\\", "/"), line.replace("\\", ""))
+            for view in (decoded.replace("\\", "/"), decoded.replace("\\", ""))
             for marker in ("//", "www.", "](", "<", "http:", "https:")
         )
+
+    def original(match: re.Match[str]) -> str:
+        nonlocal piece_start, line_in_url
+        # A chat UI can load the images it renders, so a value restored into a URL is sent to
+        # that site. Anything earlier on the line that may start a URL or a tag blocks it. The
+        # piece ends where this placeholder starts, so an entity cut there is decoded as cut.
+        piece = reply[piece_start : match.start()]
+        newline = piece.rfind("\n")
+        if newline >= 0:
+            piece = piece[newline + 1 :]
+            line_in_url = False
+        line_in_url = line_in_url or has_marker(piece)
+        piece_start = match.start()
         forms = placeholders.get(f"[{match.group(2)}]")
-        if forms is None or in_url or match.start() > tags_start:
+        if forms is None or line_in_url or match.start() > tags_start:
             # Brackets off, so the next turn of a chat does not trip redact's placeholder check.
             return match.group(2)
         if match.group(3) == "PERSON":
