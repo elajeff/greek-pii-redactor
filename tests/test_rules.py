@@ -23,6 +23,7 @@ from greek_pii_redactor.rules import Span, find_ids, whole_words
         ("0030-210-123-4567", "PHONE"),
         ("210 12 34 567", "PHONE"),
         ("(2310) 123456", "PHONE"),
+        ("(22410) 12345", "PHONE"),
         ("(+30) 694.123.4567", "PHONE"),
         ("maria.papa+work@example.gr", "EMAIL"),
         ("info[at]eg.gov.gr", "EMAIL"),
@@ -60,13 +61,27 @@ def test_rejects_failed_validation(text: str) -> None:
         "12-01-2024 118",  # date and number whose 11 digits pass the AMKA check
         "69123456789",  # mobile plus one digit
         "306912345678",  # no + before the country code
+        "3.123456783",  # part of a number with a decimal mark
+        "0,15038512347",
+        "37.2101234567",
+        "ποσό 123456783,50 €",
+        "2101234567.5",
     ],
 )
 def test_ignores_digits_inside_longer_run(text: str) -> None:
     assert find_ids(text) == []
 
 
-@pytest.mark.parametrize("text", ["2.345.678.901 €", "Physica A 388 (2009) 764-774"])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "2.345.678.901 €",
+        "Physica A 388 (2009) 764-774",
+        "Σύνολο (252) 7247385",
+        "(2101) 234567",
+        "(25000) 12345",
+    ],
+)
 def test_ignores_amounts_and_references_shaped_like_phones(text: str) -> None:
     assert find_ids(text) == []
 
@@ -86,8 +101,15 @@ def test_several_ids_in_one_sentence() -> None:
     ]
 
 
-def test_finds_ids_separated_by_one_space() -> None:
-    assert find_ids("123456783 15038512347") == [Span(0, 9, "AFM"), Span(10, 21, "AMKA")]
+@pytest.mark.parametrize(
+    "text, spans",
+    [
+        ("123456783 15038512347", [Span(0, 9, "AFM"), Span(10, 21, "AMKA")]),
+        ("2101234567, 6912345678", [Span(0, 10, "PHONE"), Span(12, 22, "PHONE")]),
+    ],
+)
+def test_finds_ids_separated_by_one_space(text: str, spans: list[Span]) -> None:
+    assert find_ids(text) == spans
 
 
 def test_one_placeholder_for_an_iban_in_either_case() -> None:
