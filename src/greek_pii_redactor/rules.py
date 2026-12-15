@@ -59,15 +59,23 @@ ID_SEPARATOR = "[ -]"
 # Shorter groups are dates, times and lists of small numbers: «12-01-2024 9» passes the ΑΦΜ check
 # and «12-01-2024 118» the ΑΜΚΑ check.
 MIN_ID_GROUP = 3
+# Every ΑΦΜ, ΑΜΚΑ and phone starts and ends here. Digits joined to more digits by a dot or comma
+# are one number, a decimal or an amount, as in 37.2101234567 and 123456783,50 €, so no digit may
+# touch one of these IDs on either side, directly or across a dot or comma. A list needs a space
+# after the comma: 2101234567,6912345678 reads as one number.
+NUMBER_START = r"(?<!\d)(?<!\d[.,])"
+NUMBER_END = r"(?![.,]?\d)"
 
 
 def digits_pattern(count: int) -> re.Pattern:
-    """count digits, run together or with separators. With separators, a digit one separator
-    away also counts as part of the number, so «1 234 567 890» gives no ΑΦΜ. Run together, only a
-    digit right next to it does, so «123456783 094014298» is two ΑΦΜ."""
+    """count digits, run together or with separators. A digit right next to the number or across
+    a dot or comma always counts as part of it. With separators, so does a digit one separator
+    away, so «1 234 567 890» gives no ΑΦΜ. Run together, a space ends the number, so
+    «123456783 094014298» is two ΑΦΜ."""
     return re.compile(
-        rf"(?<!\d)(?:\d{{{count}}}(?!\d)"
+        rf"{NUMBER_START}(?:\d{{{count}}}"
         rf"|(?<!\d{ID_SEPARATOR})\d(?:{ID_SEPARATOR}?\d){{{count - 1}}}(?!{ID_SEPARATOR}?\d))"
+        rf"{NUMBER_END}"
     )
 
 
@@ -87,16 +95,19 @@ EMAIL_PATTERN = re.compile(rf"[\w.+-]++(?:{EMAIL_AT})[\w-]+(?:\.[\w-]+)*\.[A-Za-
 # the run matches only if the run's first character does.
 EMAIL_FROM_RUN_START = re.compile(rf"(?<![\w.+-]){EMAIL_PATTERN.pattern}")
 # Mobile 69 + 8 digits, landline 2 + 9 digits; a space or hyphen may sit between any two digits.
-# The country code may be in brackets, (+30), and so may a landline's 3- to 5-digit area code,
-# (2310) 123456. Area codes start with 21 to 28, so the year in a reference like (2012) 755-767
-# isn't one. Dots only in 3.3.4 groups, 694.123.4567, and not inside a longer dotted number: with
-# dots anywhere, amounts like 2.345.678.901, IP addresses like 245.66.91.136 and dates with a time
-# like 26.10.12.10.50 match.
+# The country code may be in brackets, (+30), and so may a landline's area code. In the EETT
+# numbering plan the code after the 2 is 1 for Athens, 31, 41, 51, 61, 71 or 81 for six cities,
+# and three digits from 221 to 897 with no 0 or 1 in the middle for the rest. Written with the
+# next digit, the code in brackets has the shape (21x) 1234567, (2x1x) 123456 or (2xxxx) 12345.
+# The shapes are the plan's codes for 3 and 4 digits; for 5 they also take codes the plan lacks,
+# like (22500). Neither (252) 7247385 nor the year in a reference like (2012) 755-767 fits one.
+# Dots only in 3.3.4 groups, 694.123.4567: with dots anywhere, amounts like 2.345.678.901, IP
+# addresses like 245.66.91.136 and dates with a time like 26.10.12.10.50 match.
 PHONE_PATTERN = re.compile(
-    r"(?<!\d)(?:(?:\+30|0030|\((?:\+30|0030)\))[ -]?)?"
+    rf"{NUMBER_START}(?:(?:\+30|0030|\((?:\+30|0030)\))[ -]?)?"
     r"(?:69(?:[ -]?\d){8}|2(?:[ -]?\d){9}"
-    r"|\((?:2[1-8]\d\)(?:[ -]?\d){7}|2[1-8]\d{2}\)(?:[ -]?\d){6}|2[1-8]\d{3}\)(?:[ -]?\d){5})"
-    r"|(?<!\d\.)(?:69|2\d)\d\.\d{3}\.\d{4}(?!\.\d))(?!\d)"
+    r"|\((?:21\d\)(?:[ -]?\d){7}|2[3-8]1\d\)(?:[ -]?\d){6}|2[2-8][2-9]\d{2}\)(?:[ -]?\d){5})"
+    rf"|(?:69|2\d)\d\.\d{{3}}\.\d{{4}}){NUMBER_END}"
 )
 
 

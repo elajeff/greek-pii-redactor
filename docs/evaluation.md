@@ -104,13 +104,13 @@ IDs are found by the rules alone, so the script also makes copies of the whole s
 | IBAN, a 0 as O | 665 | 2 / 0 / 663 |
 | Phone as 210.123.4567 | 1024 | 1024 / 0 / 0 |
 | Phone as (+30) 210 1234567 | 1024 | 1024 / 0 / 0 |
-| Landline as (210) 1234567 | 406 | 317 / 0 / 89 |
-| Landline as +30 (210) 1234567 | 406 | 317 / 0 / 89 |
+| Landline as (210) 1234567 | 406 | 40 / 0 / 366 |
+| Landline as +30 (210) 1234567 | 406 | 40 / 0 / 366 |
 | Phone, two digits swapped | 1024 | 792 / 0 / 232 |
 | Phone, a 0 as O | 599 | 0 / 2 / 597 |
 | Email with [at] for @ | 493 | 493 / 0 / 0 |
 
-Spaced ΑΦΜ and ΑΜΚΑ, lowercase or hyphenated IBANs and emails with [at] are hidden. A dotted ΑΦΜ isn't, because the rules don't take dots: amounts are written with them, and 425.679.554 € passes the ΑΦΜ check. Phones with dots in 3.3.4 groups or with `(+30)` are hidden, and so are landlines with the area code in brackets, except 89 of the 406. The synthetic landlines are 2 and any 9 digits, and those 89 start with 20 or 29, which no Greek area code does. The rules take a bracketed area code only from 21 to 28. A swapped digit hides a ΑΦΜ, ΑΜΚΑ or IBAN only when the new number still passes the check digit by chance (13 ΑΦΜ, 7 ΑΜΚΑ, no IBAN, plus 2 IBANs with an O), while a phone has no check digit and stays hidden unless the swap breaks its 69 or 2 start, as in all 232 that leak. In 2 phones with an O, the digits before the O pass the ΑΦΜ check by chance and get hidden as a ΑΦΜ, such as 694 039 227 in 694 039 227O.
+Spaced ΑΦΜ and ΑΜΚΑ, lowercase or hyphenated IBANs and emails with [at] are hidden. A dotted ΑΦΜ isn't, because the rules don't take dots: amounts are written with them, and 425.679.554 € passes the ΑΦΜ check. Phones with dots in 3.3.4 groups or with `(+30)` are hidden. The rules take an area code in brackets only in a shape from the EETT numbering plan: (210) 1234567 in Athens, (2310) 123456 in Thessaloniki and five other cities, and five digits like (22410) 12345 for the rest. The 3- and 4-digit shapes are exactly the plan's codes, while the 5-digit shape also takes codes the plan doesn't have, such as (22500). The copy puts the first three digits of a landline in brackets, and the synthetic landlines are 2 and any 9 digits, so only the 40 of 406 that start with 21 get a real code. The other 366 leak. A swapped digit hides a ΑΦΜ, ΑΜΚΑ or IBAN only when the new number still passes the check digit by chance (13 ΑΦΜ, 7 ΑΜΚΑ, no IBAN, plus 2 IBANs with an O), while a phone has no check digit and stays hidden unless the swap breaks its 69 or 2 start, as in all 232 that leak. In 2 phones with an O, the digits before the O pass the ΑΦΜ check by chance and get hidden as a ΑΦΜ, such as 694 039 227 in 694 039 227O.
 
 ## WikiANN el
 
