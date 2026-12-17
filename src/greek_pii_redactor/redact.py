@@ -8,6 +8,7 @@ import math
 import re
 import unicodedata
 from bisect import bisect_right
+from collections import defaultdict
 from collections.abc import Callable, Iterator
 from itertools import product
 from typing import NamedTuple
@@ -37,6 +38,9 @@ PLACEHOLDER_PATTERN = re.compile(rf"\[({'|'.join(KINDS)})_\d+\]")
 # only after a `[`, so the brackets of link text like `[Γράψε στον PERSON_1](...)` stay.
 REPLY_PLACEHOLDER_PATTERN = re.compile(rf"(\[)?\b(({'|'.join(KINDS)})_\d+)\b(?(1)\])")
 
+# Shorter detections are mostly fragments of words, and copying them would hide many unrelated ones.
+MIN_COPIED_NAME = 3
+WORD = re.compile(r"\w+")
 # A one-letter stem would join unrelated names; Ζωή/Ζωής and Άρης/Άρη have two.
 MIN_STEM = 2
 # Restore inflects every accent reading of a name, around 1 ms each with a names dir, so this
@@ -232,12 +236,40 @@ def names_outside_ids(text: str, names: list[Span], ids: list[Span]) -> list[Spa
     return uncovered
 
 
+def copies_of_names(text: str, detected: list[Span]) -> list[Span]:
+    """Every whole-word occurrence, written exactly the same, of the detected names."""
+    names = {text[span.start : span.end] for span in detected}
+    names = {name for name in names if len(name) >= MIN_COPIED_NAME}
+    # Looked up by first word, so a long text isn't searched once per name. Per first word: where
+    # it starts in a name, and how long that name is.
+    shapes: defaultdict[str, set[tuple[int, int]]] = defaultdict(set)
+    for name in names:
+        if word := WORD.search(name):
+            shapes[word.group()].add((word.start(), len(name)))
+
+    copies = []
+    for word in WORD.finditer(text):
+        for offset, length in shapes.get(word.group(), ()):
+            start = word.start() - offset
+            end = start + length
+            if (
+                start >= 0
+                and text[start:end] in names
+                and not WORD.match(text[max(start - 1, 0) : start])
+                and not WORD.match(text, end)
+            ):
+                copies.append(Span(start, end, "PERSON"))
+    return copies
+
+
 def spans_to_hide(text: str, detect_names: Callable[[str], list[Span]] | None) -> list[Span]:
     """The ID and name spans redact replaces, in text order. None of them overlap."""
     ids = find_ids(text)
     detected = detect_names(text) if detect_names else []
+    # The detector can find a name in one place and miss it in another.
+    copies = copies_of_names(text, detected)
     # Merge overlapping name spans before trimming so neither detection can expose a fragment.
-    names = names_outside_ids(text, merge_names(detected), ids)
+    names = names_outside_ids(text, merge_names(detected + copies), ids)
     return sorted(ids + names)
 
 

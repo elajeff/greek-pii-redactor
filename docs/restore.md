@@ -23,7 +23,7 @@
 
 The same ID written two ways, such as 291 417 771 and 291-417-771, gets one placeholder, and `restore` writes it back the first way.
 
-Pass `redact` a name detector as its second argument to replace names too, for example the tagger from `load_tagger` in `greek_pii_redactor.tagger` (see [the name tagger](name-tagger.md)). The same person in different Greek cases gets one placeholder (`[PERSON_1]` for Νίκος and Νίκου).
+Pass `redact` a name detector as its second argument to replace names too, for example the tagger from `load_tagger` in `greek_pii_redactor.tagger` (see [the name tagger](name-tagger.md)). The same person in different Greek cases gets one placeholder (`[PERSON_1]` for Νίκος and Νίκου). A name of 3 or more characters that the detector finds once is also replaced everywhere else that text has it as a whole word, written exactly the same; each text is matched on its own, so nothing carries over from another call or message.
 
 ## Greek cases
 

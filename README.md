@@ -39,7 +39,7 @@ For the 2000 WikiANN sentences greek-pii-redactor takes 16 seconds on my RTX 507
 ## What it does
 
 - `redact` swaps names and IDs for placeholders and returns the mapping; `restore` puts them back into the LLM's reply.
-- IDs (ΑΦΜ, ΑΜΚΑ, IBAN, phone numbers, emails) are found by rules, and names by the tagger. ΑΦΜ, ΑΜΚΑ and IBAN only count when their check digit is right, so a mistyped number is left alone.
+- IDs (ΑΦΜ, ΑΜΚΑ, IBAN, phone numbers, emails) are found by rules, and names by the tagger. ΑΦΜ, ΑΜΚΑ and IBAN only count when their check digit is right, so a mistyped number is left alone. A name of 3 or more characters that the tagger finds once is also replaced everywhere else the same text has it as a whole word, written the same way.
 - The same person in different Greek cases gets one placeholder. On restore, the word before the placeholder sets the case: with Νίκος Παπαδόπουλος in the input, «του [PERSON_1]» comes back as «του Νίκου Παπαδοπούλου».
 - `greek-pii-redactor serve` runs a local proxy that speaks the OpenAI chat completions API and does both steps around every request.
 - `greek-pii-redactor redact` and `restore` do the same for files.

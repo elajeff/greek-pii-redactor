@@ -569,6 +569,25 @@ def test_overlapping_name_spans_become_one(spans: list[tuple[int, int]]) -> None
     assert placeholders["[PERSON_1]"][0]["text"] == "Νίκος Παπαδόπουλος"
 
 
+def test_a_copy_of_a_name_the_detector_missed_is_hidden() -> None:
+    text = "Ο Νίκος ήρθε. Υπογραφή: Νίκος."
+
+    def detect(_: str) -> list[Span]:
+        return [Span(2, 7, "PERSON")]
+
+    redacted, placeholders = redact(text, detect)
+    assert redacted == "Ο [PERSON_1] ήρθε. Υπογραφή: [PERSON_1]."
+    assert restore(redacted, placeholders) == text
+
+
+def test_a_detection_under_three_characters_is_not_copied() -> None:
+    def detect(_: str) -> list[Span]:
+        return [Span(0, 2, "PERSON"), Span(3, 6, "PERSON")]
+
+    redacted, _ = redact("Αλ Εύα, Αλ Εύα.", detect)
+    assert redacted == "[PERSON_1] [PERSON_2], Αλ [PERSON_2]."
+
+
 def test_text_that_already_has_a_placeholder_is_refused() -> None:
     with pytest.raises(ValueError, match="already contains"):
         redact("Στείλτε το στον [PERSON_1].")
