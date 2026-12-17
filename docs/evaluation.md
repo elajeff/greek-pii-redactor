@@ -63,29 +63,29 @@ Hidden / partial / full, for the PyTorch tagger and the 8-bit ONNX copy describe
 
 | Test set | PyTorch | ONNX, 8-bit |
 | --- | --- | --- |
-| Universal NER, names (509) | 477 / 10 / 22 | 467 / 11 / 31 |
-| Universal NER lowercased, names (509) | 473 / 11 / 25 | 464 / 11 / 34 |
+| Universal NER, names (509) | 478 / 10 / 21 | 467 / 11 / 31 |
+| Universal NER lowercased, names (509) | 474 / 11 / 24 | 464 / 11 / 34 |
 | Synthetic, names (2000) | 1999 / 0 / 1 | 1999 / 0 / 1 |
 | Synthetic, IDs (3217) | 3217 / 0 / 0 | 3217 / 0 / 0 |
 
 Most partial leaks are only a title that the Universal NER labels include and the tagger leaves out, as in «βασιλιά Κωνσταντίνο» or «κ. Τρακατέλλης»: 8 of the 10 and 8 of the 11 lowercased with PyTorch, 9 of 11 and 8 of 11 with the 8-bit model. Of the rest, one is a label that starts with a country («Αλγερίας, Νταχού Ουλντ Καμπλία») and the others leave part of a name visible, such as «του Θεολόγου του Μουγκού» of «Αγίου Ιωάννου του Θεολόγου του Μουγκού».
 
-The script also counts redacted spans that touch no labelled one: 20 names on Universal NER and 32 lowercased with PyTorch, 22 and 29 with the 8-bit model, none in the synthetic file. The labels miss some names, so some of these are real names.
+The script also counts redacted spans that touch no labelled one: 20 names on Universal NER and 35 lowercased with PyTorch, 24 and 31 with the 8-bit model, none in the synthetic file. The labels miss some names, so some of these are real names.
 
 The same run makes copies of Universal NER and of the Greek sentences of the synthetic file with the names written differently, with a fixed seed for the random edits: the whole text without accents, the same in capitals, one typo in each name (two neighbouring letters swapped, one dropped or one doubled), one Greek letter in each name swapped for the Latin one that looks the same (Α, Ο, Ε, Ρ or ο), and the first labelled name of each sentence repeated as written in a sentence added at the end, such as «Κοινοποίηση: Ρεγγίνα Βασιλοπούλου.». A copy counts only the names it changed, and for the repeat only the second mention. It prints the same copies of WikiANN and elNER validation, which are for choosing fixes and appear here only in the paragraph on capitals training below. Hidden / partial / full:
 
 | Copy | Universal NER names | PyTorch | ONNX, 8-bit | Synthetic Greek names | PyTorch | ONNX, 8-bit |
 | --- | --- | --- | --- | --- | --- | --- |
-| As written | 509 | 477 / 10 / 22 | 467 / 11 / 31 | 1515 | 1514 / 0 / 1 | 1514 / 0 / 1 |
+| As written | 509 | 478 / 10 / 21 | 467 / 11 / 31 | 1515 | 1514 / 0 / 1 | 1514 / 0 / 1 |
 | No accents | 391 | 363 / 10 / 18 | 358 / 11 / 22 | 1514 | 1513 / 0 / 1 | 1511 / 0 / 3 |
-| Capitals, no accents | 509 | 455 / 11 / 43 | 444 / 12 / 53 | 1515 | 1506 / 3 / 6 | 1499 / 6 / 10 |
+| Capitals, no accents | 509 | 455 / 11 / 43 | 445 / 12 / 52 | 1515 | 1506 / 3 / 6 | 1499 / 6 / 10 |
 | One typo | 496 | 456 / 11 / 29 | 450 / 10 / 36 | 1498 | 1498 / 0 / 0 | 1497 / 0 / 1 |
 | One look-alike letter | 327 | 303 / 9 / 15 | 296 / 8 / 23 | 1113 | 1112 / 0 / 1 | 1112 / 0 / 1 |
-| Repeated, second mention | 391 | 365 / 3 / 23 | 354 / 5 / 32 | 1515 | 1513 / 0 / 2 | 1508 / 0 / 7 |
+| Repeated, second mention | 391 | 380 / 4 / 7 | 371 / 5 / 15 | 1515 | 1515 / 0 / 0 | 1514 / 0 / 1 |
 
-Capitals are the copy that leaks most: 54 Universal NER names instead of 32 with PyTorch and 65 instead of 42 with the 8-bit model. Of the 54, 14 are Latin-script names such as WATSON and VON WOGAU, and 7 are ΚΑΣΤΡΟ (Castro), which never leaks as written. In the synthetic capitals, all 3 partial leaks with PyTorch leave a first name visible, such as ΛΟΓΟΘΕΤΗΣ or ΥΠΑΠΑΝΤΗ. `redact` hides only the names the tagger finds, so a second mention it misses stays even when the first is hidden: that happened in 15 of 374 Universal NER sentences and 2 of 1515 synthetic ones with PyTorch, 17 of 364 and 6 of 1514 with the 8-bit model. Universal NER itself repeats a name word for word in one sentence only 4 times, and both models hide all 4 second mentions.
+Capitals are the copy that leaks most: 54 Universal NER names instead of 31 with PyTorch and 64 instead of 42 with the 8-bit model. Of the 54, 14 are Latin-script names such as WATSON and VON WOGAU, and 7 are ΚΑΣΤΡΟ (Castro), which never leaks as written. In the synthetic capitals, all 3 partial leaks with PyTorch leave a first name visible, such as ΛΟΓΟΘΕΤΗΣ or ΥΠΑΠΑΝΤΗ. `redact` also hides every other whole-word copy of a name the tagger finds, written the same way, if the name has 3 or more characters. With the first mention hidden, the second one still leaked in 1 of 381 Universal NER sentences with PyTorch and in none of the 371 with the 8-bit model, and in none of the synthetic ones. Universal NER itself repeats a name word for word in one sentence only 4 times, and both models hide all 4 second mentions.
 
-The published tagger was trained with a quarter of its sentences in capitals without accents (`--caps-share 0.25`), besides the lowercased quarter. Before training it I wrote down when I'd keep it: on the capitals copies of WikiANN and elNER validation, all 3 seeds leak fewer names than the 3 seeds trained without capitals, and the mean validation F1 of the 3 seeds drops by no more than the spread between those without. It passed: 279, 253 and 234 full leaks against 369, 417 and 419 (57, 44 and 50 partial ones against 76, 54 and 68), and F1 dropped by 0.002 against a spread of 0.005. The other copies of the same validation sets leaked more, on average over the seeds: as written 178 full leaks against 150, no accents 211 against 182, one typo 215 against 183 and look-alike letters 158 against 135. I published seed 3, the one with the best validation F1.
+The published tagger was trained with a quarter of its sentences in capitals without accents (`--caps-share 0.25`), besides the lowercased quarter. Before training it I wrote down when I'd keep it: on the capitals copies of WikiANN and elNER validation, all 3 seeds leak fewer names than the 3 seeds trained without capitals, and the mean validation F1 of the 3 seeds drops by no more than the spread between those without. It passed (these counts and the ones in the next sentence are from before `redact` hid copies): 279, 253 and 234 full leaks against 369, 417 and 419 (57, 44 and 50 partial ones against 76, 54 and 68), and F1 dropped by 0.002 against a spread of 0.005. The other copies of the same validation sets leaked more, on average over the seeds: as written 178 full leaks against 150, no accents 211 against 182, one typo 215 against 183 and look-alike letters 158 against 135. I published seed 3, the one with the best validation F1.
 
 IDs are found by the rules alone, so the script also makes copies of the whole synthetic file with the IDs of one kind written another way, and counts only the IDs a copy changed. Some are formats the rules don't match, such as 291.417.771. Two come from Greek public-sector and contact pages I looked at: `(+30) 210 1234567` and `info[at]example.gr`. The typo copy swaps two different neighbouring digits, and the scan-noise copy writes one 0 as the letter O. Run without `--model-dir`, hidden / partial / full (the PyTorch run gives the same counts):
 

@@ -236,6 +236,13 @@ def names_outside_ids(text: str, names: list[Span], ids: list[Span]) -> list[Spa
     return uncovered
 
 
+def in_word(text: str, position: int) -> bool:
+    # \w leaves out combining marks, and an accent typed as one is still inside the word.
+    if not 0 <= position < len(text):
+        return False
+    return bool(WORD.match(text, position)) or unicodedata.combining(text[position]) > 0
+
+
 def copies_of_names(text: str, detected: list[Span]) -> list[Span]:
     """Every whole-word occurrence, written exactly the same, of the detected names."""
     names = {text[span.start : span.end] for span in detected}
@@ -255,8 +262,8 @@ def copies_of_names(text: str, detected: list[Span]) -> list[Span]:
             if (
                 start >= 0
                 and text[start:end] in names
-                and not WORD.match(text[max(start - 1, 0) : start])
-                and not WORD.match(text, end)
+                and not in_word(text, start - 1)
+                and not in_word(text, end)
             ):
                 copies.append(Span(start, end, "PERSON"))
     return copies

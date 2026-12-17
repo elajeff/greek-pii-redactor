@@ -1,5 +1,6 @@
 import re
 import time
+import unicodedata
 from collections.abc import Callable
 
 import pytest
@@ -578,6 +579,16 @@ def test_a_copy_of_a_name_the_detector_missed_is_hidden() -> None:
     redacted, placeholders = redact(text, detect)
     assert redacted == "Ο [PERSON_1] ήρθε. Υπογραφή: [PERSON_1]."
     assert restore(redacted, placeholders) == text
+
+
+def test_a_name_is_not_copied_into_a_word_with_a_separate_accent() -> None:
+    text = unicodedata.normalize("NFD", "Παππα, Παππάς")
+
+    def detect(_: str) -> list[Span]:
+        return [Span(0, 5, "PERSON")]
+
+    redacted, _ = redact(text, detect)
+    assert redacted == "[PERSON_1]" + text[5:]
 
 
 def test_a_detection_under_three_characters_is_not_copied() -> None:
