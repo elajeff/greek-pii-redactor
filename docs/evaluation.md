@@ -1,6 +1,6 @@
 # Evaluation
 
-Exact-span precision and recall, apart from the leak counts: a span counts only if start, end and kind all match. Every number here comes from the script named with it, run on my machine (RTX 5070). The tagger is the published one: xlm-roberta-large trained with `train/train_tagger.py --base-model FacebookAI/xlm-roberta-large --grad-accumulation 4 --learning-rate 1e-5 --caps-share 0.25 --seed 3` on WikiANN, elNER and the synthetic train file (`eval/make_synthetic.py --seed 11 --split train --count 2000`). It was trained before the training loop weighted each micro-batch by its labelled tokens.
+Exact-span precision and recall, apart from the leak counts: a span counts only if start, end and kind all match. Every number here comes from the script named with it, run on my machine (RTX 5070). The tagger is the published one: xlm-roberta-large trained with `train/train_tagger.py --base-model FacebookAI/xlm-roberta-large --grad-accumulation 4 --learning-rate 1e-5 --caps-share 0.25 --seed 3` on WikiANN, elNER and the synthetic train file (`eval/make_synthetic.py --seed 11 --split train --count 2000`). It was trained before the training loop weighted each micro-batch by its labelled tokens, and before the synthetic landlines had real area codes.
 
 ## Detectors
 
@@ -26,11 +26,11 @@ Exact-span precision and recall, apart from the leak counts: a span counts only 
 
 | Kind | Rules only | Presidio + spaCy el | qwen3:4b-instruct + rules | XLM-R tagger + rules |
 | --- | --- | --- | --- | --- |
-| Names (1515) | finds none | 0.986 / 0.698 | 0.981 / 0.869 | 0.999 / 0.999 |
+| Names (1515) | finds none | 0.985 / 0.698 | 0.981 / 0.868 | 0.999 / 0.999 |
 | ΑΦΜ (232) | 1.000 / 1.000 | finds none | 1.000 / 1.000 | 1.000 / 1.000 |
 | ΑΜΚΑ (270) | 1.000 / 1.000 | finds none | 1.000 / 1.000 | 1.000 / 1.000 |
 | IBAN (483) | 1.000 / 1.000 | 1.000 / 1.000 | 1.000 / 1.000 | 1.000 / 1.000 |
-| Phone (769) | 1.000 / 1.000 | 1.000 / 0.750 | 1.000 / 1.000 | 1.000 / 1.000 |
+| Phone (769) | 1.000 / 1.000 | 1.000 / 1.000 | 1.000 / 1.000 | 1.000 / 1.000 |
 | Email (263) | 1.000 / 1.000 | 1.000 / 1.000 | 1.000 / 1.000 | 1.000 / 1.000 |
 
 The sentences come from my own templates, and the tagger was trained on sentences from the same generator (other names and other templates), so its score here is a best case. The test IDs are written in the formats I generate, which are the formats the rules look for, so the rules' perfect score shows they match those formats, not how they do on IDs typed by people.
@@ -65,7 +65,7 @@ Hidden / partial / full, for the PyTorch tagger and the 8-bit ONNX copy describe
 | --- | --- | --- |
 | Universal NER, names (509) | 477 / 10 / 22 | 467 / 11 / 31 |
 | Universal NER lowercased, names (509) | 473 / 11 / 25 | 464 / 11 / 34 |
-| Synthetic, names (2000) | 1999 / 0 / 1 | 2000 / 0 / 0 |
+| Synthetic, names (2000) | 1999 / 0 / 1 | 1999 / 0 / 1 |
 | Synthetic, IDs (3217) | 3217 / 0 / 0 | 3217 / 0 / 0 |
 
 Most partial leaks are only a title that the Universal NER labels include and the tagger leaves out, as in «βασιλιά Κωνσταντίνο» or «κ. Τρακατέλλης»: 8 of the 10 and 8 of the 11 lowercased with PyTorch, 9 of 11 and 8 of 11 with the 8-bit model. Of the rest, one is a label that starts with a country («Αλγερίας, Νταχού Ουλντ Καμπλία») and the others leave part of a name visible, such as «του Θεολόγου του Μουγκού» of «Αγίου Ιωάννου του Θεολόγου του Μουγκού».
@@ -76,14 +76,14 @@ The same run makes copies of Universal NER and of the Greek sentences of the syn
 
 | Copy | Universal NER names | PyTorch | ONNX, 8-bit | Synthetic Greek names | PyTorch | ONNX, 8-bit |
 | --- | --- | --- | --- | --- | --- | --- |
-| As written | 509 | 477 / 10 / 22 | 467 / 11 / 31 | 1515 | 1514 / 0 / 1 | 1515 / 0 / 0 |
-| No accents | 391 | 363 / 10 / 18 | 358 / 11 / 22 | 1514 | 1513 / 0 / 1 | 1512 / 0 / 2 |
-| Capitals, no accents | 509 | 455 / 11 / 43 | 444 / 12 / 53 | 1515 | 1505 / 3 / 7 | 1499 / 6 / 10 |
-| One typo | 496 | 456 / 11 / 29 | 450 / 10 / 36 | 1498 | 1498 / 0 / 0 | 1498 / 0 / 0 |
-| One look-alike letter | 327 | 303 / 9 / 15 | 296 / 8 / 23 | 1113 | 1113 / 0 / 0 | 1112 / 0 / 1 |
-| Repeated, second mention | 391 | 365 / 3 / 23 | 354 / 5 / 32 | 1515 | 1512 / 0 / 3 | 1509 / 0 / 6 |
+| As written | 509 | 477 / 10 / 22 | 467 / 11 / 31 | 1515 | 1514 / 0 / 1 | 1514 / 0 / 1 |
+| No accents | 391 | 363 / 10 / 18 | 358 / 11 / 22 | 1514 | 1513 / 0 / 1 | 1511 / 0 / 3 |
+| Capitals, no accents | 509 | 455 / 11 / 43 | 444 / 12 / 53 | 1515 | 1506 / 3 / 6 | 1499 / 6 / 10 |
+| One typo | 496 | 456 / 11 / 29 | 450 / 10 / 36 | 1498 | 1498 / 0 / 0 | 1497 / 0 / 1 |
+| One look-alike letter | 327 | 303 / 9 / 15 | 296 / 8 / 23 | 1113 | 1112 / 0 / 1 | 1112 / 0 / 1 |
+| Repeated, second mention | 391 | 365 / 3 / 23 | 354 / 5 / 32 | 1515 | 1513 / 0 / 2 | 1508 / 0 / 7 |
 
-Capitals are the copy that leaks most: 54 Universal NER names instead of 32 with PyTorch and 65 instead of 42 with the 8-bit model. Of the 54, 14 are Latin-script names such as WATSON and VON WOGAU, and 7 are ΚΑΣΤΡΟ (Castro), which never leaks as written. In the synthetic capitals, all 3 partial leaks with PyTorch leave a first name visible, such as ΛΟΓΟΘΕΤΗΣ or ΥΠΑΠΑΝΤΗ. `redact` hides only the names the tagger finds, so a second mention it misses stays even when the first is hidden: that happened in 15 of 374 Universal NER sentences and 2 of 1514 synthetic ones with PyTorch, 17 of 364 and 4 of 1513 with the 8-bit model. Universal NER itself repeats a name word for word in one sentence only 4 times, and both models hide all 4 second mentions.
+Capitals are the copy that leaks most: 54 Universal NER names instead of 32 with PyTorch and 65 instead of 42 with the 8-bit model. Of the 54, 14 are Latin-script names such as WATSON and VON WOGAU, and 7 are ΚΑΣΤΡΟ (Castro), which never leaks as written. In the synthetic capitals, all 3 partial leaks with PyTorch leave a first name visible, such as ΛΟΓΟΘΕΤΗΣ or ΥΠΑΠΑΝΤΗ. `redact` hides only the names the tagger finds, so a second mention it misses stays even when the first is hidden: that happened in 15 of 374 Universal NER sentences and 2 of 1515 synthetic ones with PyTorch, 17 of 364 and 6 of 1514 with the 8-bit model. Universal NER itself repeats a name word for word in one sentence only 4 times, and both models hide all 4 second mentions.
 
 The published tagger was trained with a quarter of its sentences in capitals without accents (`--caps-share 0.25`), besides the lowercased quarter. Before training it I wrote down when I'd keep it: on the capitals copies of WikiANN and elNER validation, all 3 seeds leak fewer names than the 3 seeds trained without capitals, and the mean validation F1 of the 3 seeds drops by no more than the spread between those without. It passed: 279, 253 and 234 full leaks against 369, 417 and 419 (57, 44 and 50 partial ones against 76, 54 and 68), and F1 dropped by 0.002 against a spread of 0.005. The other copies of the same validation sets leaked more, on average over the seeds: as written 178 full leaks against 150, no accents 211 against 182, one typo 215 against 183 and look-alike letters 158 against 135. I published seed 3, the one with the best validation F1.
 
@@ -104,13 +104,13 @@ IDs are found by the rules alone, so the script also makes copies of the whole s
 | IBAN, a 0 as O | 665 | 2 / 0 / 663 |
 | Phone as 210.123.4567 | 1024 | 1024 / 0 / 0 |
 | Phone as (+30) 210 1234567 | 1024 | 1024 / 0 / 0 |
-| Landline as (210) 1234567 | 406 | 40 / 0 / 366 |
-| Landline as +30 (210) 1234567 | 406 | 40 / 0 / 366 |
-| Phone, two digits swapped | 1024 | 792 / 0 / 232 |
-| Phone, a 0 as O | 599 | 0 / 2 / 597 |
+| Landline as (210) 1234567 | 406 | 406 / 0 / 0 |
+| Landline as +30 (210) 1234567 | 406 | 406 / 0 / 0 |
+| Phone, two digits swapped | 1024 | 796 / 0 / 228 |
+| Phone, a 0 as O | 757 | 0 / 0 / 757 |
 | Email with [at] for @ | 493 | 493 / 0 / 0 |
 
-Spaced ΑΦΜ and ΑΜΚΑ, lowercase or hyphenated IBANs and emails with [at] are hidden. A dotted ΑΦΜ isn't, because the rules don't take dots: amounts are written with them, and 425.679.554 € passes the ΑΦΜ check. Phones with dots in 3.3.4 groups or with `(+30)` are hidden. The rules take an area code in brackets only in a shape from the EETT numbering plan: (210) 1234567 in Athens, (2310) 123456 in Thessaloniki and five other cities, and five digits like (22410) 12345 for the rest. The 3- and 4-digit shapes are exactly the plan's codes, while the 5-digit shape also takes codes the plan doesn't have, such as (22500). The copy puts the first three digits of a landline in brackets, and the synthetic landlines are 2 and any 9 digits, so only the 40 of 406 that start with 21 get a real code. The other 366 leak. A swapped digit hides a ΑΦΜ, ΑΜΚΑ or IBAN only when the new number still passes the check digit by chance (13 ΑΦΜ, 7 ΑΜΚΑ, no IBAN, plus 2 IBANs with an O), while a phone has no check digit and stays hidden unless the swap breaks its 69 or 2 start, as in all 232 that leak. In 2 phones with an O, the digits before the O pass the ΑΦΜ check by chance and get hidden as a ΑΦΜ, such as 694 039 227 in 694 039 227O.
+Spaced ΑΦΜ and ΑΜΚΑ, lowercase or hyphenated IBANs and emails with [at] are hidden. A dotted ΑΦΜ isn't, because the rules don't take dots: amounts are written with them, and 425.679.554 € passes the ΑΦΜ check. Phones with dots in 3.3.4 groups or with `(+30)` are hidden. The rules take an area code in brackets only in a shape from the EETT numbering plan: (210) 1234567 in Athens, (2310) 123456 in Thessaloniki and five other cities, and five digits like (22410) 12345 for the rest. The 3- and 4-digit shapes are exactly the plan's codes, while the 5-digit shape also takes codes the plan doesn't have, such as (22500). The copy puts each landline's own area code in brackets, such as (2310) 123456, and all 406 are hidden. A swapped digit hides a ΑΦΜ, ΑΜΚΑ or IBAN only when the new number still passes the check digit by chance (13 ΑΦΜ, 7 ΑΜΚΑ, no IBAN, plus 2 IBANs with an O), while a phone has no check digit and stays hidden unless the swap breaks its 69 or 2 start, as in all 228 that leak.
 
 ## WikiANN el
 
@@ -136,7 +136,7 @@ Spaced ΑΦΜ and ΑΜΚΑ, lowercase or hyphenated IBANs and emails with [at] a
 | --- | --- |
 | WikiANN names seen in training (364) | 0.951 |
 | WikiANN names not seen (530) | 0.917 |
-| Synthetic, name lowercased | 0.992 |
+| Synthetic, name lowercased | 0.993 |
 | Synthetic, surname alone | 0.999 |
 | Synthetic, article before the name dropped | 1.000 |
 
@@ -147,7 +147,7 @@ The test JSONL files used here have these SHA-256 checksums:
 | File | SHA-256 |
 | --- | --- |
 | `wikiann_el_test.jsonl` | `59bfe4cc5dd7d5d425eb23c4222c408b9d3e63c636c4290520e4d66a73e9648f` |
-| `synthetic_test.jsonl` | `13a29c4380c0cc4ce0c5b4868976827db645e6bbd87999f8086accd3489e0737` |
+| `synthetic_test.jsonl` | `c301bc5c775c73450b38ccf3e0c0f71b63dee68d6bf799993c4167a5264d63db` |
 | `elner_test.jsonl` | `a55f70cd3ad73b31b7e88ae456e91a6b417b9a360fbe2fc492ec5fa9efc0e09d` |
 | `uner_el_all.jsonl` | `594944c6a0e8d979fe5bc0f8643244fd1002eb916ec5f0f16fd84359adbb2b1f` |
 
@@ -170,7 +170,7 @@ Names, precision / recall. The 8-bit column is `eval/evaluate.py --model-dir <fo
 
 | Test set | PyTorch | ONNX, 8-bit |
 | --- | --- | --- |
-| Synthetic, Greek sentences (1515) | 0.999 / 0.999 | 1.000 / 1.000 |
+| Synthetic, Greek sentences (1515) | 0.999 / 0.999 | 1.000 / 0.999 |
 | Universal NER (509) | 0.919 / 0.917 | 0.914 / 0.900 |
 | Universal NER, lowercased (509) | 0.897 / 0.912 | 0.907 / 0.898 |
 | WikiANN (894) | 0.913 / 0.931 | 0.920 / 0.936 |
@@ -190,11 +190,11 @@ ONNX on its own gives the same counts as PyTorch in about half the time. The 8-b
 
 ## Repeatability
 
-The tagger gave the same counts on the GPU and on the CPU, and so did the rules and Presidio. Ollama's replies aren't exactly repeatable even at temperature 0 with a fixed seed: over three runs the LLM's true positives on the whole synthetic file went from 1796 to 1801, and on WikiANN from 553 to 561.
+The tagger gave the same counts on the GPU and on the CPU, and so did the rules and Presidio. Ollama's replies aren't exactly repeatable even at temperature 0 with a fixed seed: over three runs the LLM's true positives on the whole synthetic file went from 1795 to 1799, and on WikiANN from 553 to 561.
 
 ## Test data and licences
 
-`eval/make_synthetic.py` writes invented Greek and English sentences with labelled names and IDs, about three quarters of them Greek. The same seed gives the same file, and train and test use different names and sentence templates. `eval/download_ner.py` downloads real Greek text with person labels into `data/`, and `eval/download_names.py` the Wiktionary case tables of Greek names. Nothing from these datasets is stored in the repo, and the weights are on Hugging Face, not in the repo.
+`eval/make_synthetic.py` writes invented Greek and English sentences with labelled names and IDs, about three quarters of them Greek. Landlines get the area code of one of 15 Greek cities and towns from the EETT numbering plan. The same seed gives the same file, and train and test use different names and sentence templates. `eval/download_ner.py` downloads real Greek text with person labels into `data/`, and `eval/download_names.py` the Wiktionary case tables of Greek names. Nothing from these datasets is stored in the repo, and the weights are on Hugging Face, not in the repo.
 
 | Data or model | Used for | Licence on its own page |
 | --- | --- | --- |

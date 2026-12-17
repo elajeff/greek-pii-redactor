@@ -45,7 +45,27 @@ EMAIL_NUMBER_DIGITS = 2
 AFM_BODY_DIGITS = 8  # the ninth digit is the check digit
 AMKA_SERIAL_DIGITS = 4  # after DDMMYY; the eleventh digit is the check digit
 MOBILE_PREFIX, MOBILE_DIGITS = "69", 8
-LANDLINE_PREFIX, LANDLINE_DIGITS = "2", 9
+LANDLINE_DIGITS = 10  # area code and subscriber number
+# Athens; Thessaloniki, Larissa, Kavala, Patras, Tripoli, Heraklion; Rhodes, Serres, Volos, Kozani,
+# Ioannina, Corfu, Kalamata, Chania. Codes 2 + NDC from the EETT numbering plan, each written with
+# the 0 after it, as in (210) 1234567. No code is the start of another.
+AREA_CODES = [
+    "210",
+    "2310",
+    "2410",
+    "2510",
+    "2610",
+    "2710",
+    "2810",
+    "22410",
+    "23210",
+    "24210",
+    "24610",
+    "26510",
+    "26610",
+    "27210",
+    "28210",
+]
 PHONE_GROUP = 3  # separators split a number into 3-3-rest digits
 
 ARTICLES = {
@@ -225,11 +245,12 @@ def make_iban(rng: random.Random) -> str:
     return " ".join(compact[i : i + 4] for i in range(0, len(compact), 4))
 
 
-def make_phone(rng: random.Random) -> str:
+def make_phone(rng: random.Random, area_rng: random.Random) -> str:
     if rng.random() < MOBILE_SHARE:
         number = MOBILE_PREFIX + digits(rng, MOBILE_DIGITS)
     else:
-        number = LANDLINE_PREFIX + digits(rng, LANDLINE_DIGITS)
+        # rng still draws 9 digits, so later draws don't move; keep those that fit after the code.
+        number = (area_rng.choice(AREA_CODES) + digits(rng, LANDLINE_DIGITS - 1))[:LANDLINE_DIGITS]
     separator = rng.choice(["", " ", "-"])
     if separator:
         groups = [
@@ -256,11 +277,11 @@ def pick_person(rng: random.Random, split: str, greek: bool) -> Person:
     return Person(gender, first, rng.choice(surnames(split, greek, gender)), greek)
 
 
-def make_record(rng: random.Random, split: str) -> dict:
+def make_record(rng: random.Random, area_rng: random.Random, split: str) -> dict:
     greek = rng.random() < GREEK_SHARE
     template = rng.choice(TEMPLATES[split]["greek" if greek else "english"])
     person = pick_person(rng, split, greek)
-    id_makers = {"AFM": make_afm, "AMKA": make_amka, "IBAN": make_iban, "PHONE": make_phone}
+    id_makers = {"AFM": make_afm, "AMKA": make_amka, "IBAN": make_iban}
 
     text = ""
     spans = []
@@ -282,6 +303,8 @@ def make_record(rng: random.Random, split: str) -> dict:
             surface = person.surname_form(case)
         elif kind == "EMAIL":
             surface = make_email(rng, person)
+        elif kind == "PHONE":
+            surface = make_phone(rng, area_rng)
         else:
             surface = id_makers[kind](rng)
         if kind in ("FIRST", "SURNAME"):
@@ -294,7 +317,9 @@ def make_record(rng: random.Random, split: str) -> dict:
 
 def generate(seed: int, split: str, count: int) -> list[dict]:
     rng = random.Random(seed)
-    return [make_record(rng, split) for _ in range(count)]
+    # Its own stream, so the area codes take no draws from rng.
+    area_rng = random.Random(f"area codes {seed}")
+    return [make_record(rng, area_rng, split) for _ in range(count)]
 
 
 def main() -> None:

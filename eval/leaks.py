@@ -59,7 +59,7 @@ from collections.abc import Callable
 from itertools import groupby
 from pathlib import Path
 
-from make_synthetic import LANDLINE_DIGITS, LANDLINE_PREFIX, PHONE_GROUP
+from make_synthetic import AREA_CODES, LANDLINE_DIGITS, PHONE_GROUP
 from records import (
     ELNER_VALIDATION,
     MODEL_DIR_HELP,
@@ -80,8 +80,7 @@ VARIANT_SEED = 0  # fixed, so every run edits the same letters
 TYPO_WORD = re.compile(r"[^\W\d_]{4,}")
 LOOK_ALIKES = {"Α": "A", "Ο": "O", "Ε": "E", "Ρ": "P", "ο": "o"}
 REPEAT_FRAMES = ("Υπογραφή: {name}.", "Κοινοποίηση: {name}.", "Στοιχεία επικοινωνίας: {name}.")
-PHONE_DIGITS = len(LANDLINE_PREFIX) + LANDLINE_DIGITS  # without +30 or 0030
-AREA_CODE_DIGITS = 3  # as in 210, Athens
+PHONE_DIGITS = LANDLINE_DIGITS  # without +30 or 0030
 COUNTRY_CODE = re.compile(r"(?:(?:\+30|0030)[ -]?)?")
 
 # (text, first mention, second mention of the same name)
@@ -235,11 +234,13 @@ def country_code_in_brackets(phone: str) -> str:
 
 
 def area_code_in_brackets(phone: str, country_code: str) -> str:
-    """A landline as (210) 1234567 after country_code; a mobile has no area code, so it stays."""
+    """A landline with its area code in brackets, as (210) 1234567 or (24210) 12345, after
+    country_code; a mobile has no area code, so it stays."""
     number = national_number(phone)
-    if not number.startswith(LANDLINE_PREFIX):
-        return phone
-    return f"{country_code}({number[:AREA_CODE_DIGITS]}) {number[AREA_CODE_DIGITS:]}"
+    for area_code in AREA_CODES:
+        if number.startswith(area_code):
+            return f"{country_code}({area_code}) {number[len(area_code) :]}"
+    return phone
 
 
 def edit_after_country_code(
