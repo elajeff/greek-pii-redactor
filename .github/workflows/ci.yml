@@ -32,6 +32,46 @@ jobs:
       - run: python -m ruff check .
       - run: python -m pytest -q
 
+  tagger:
+    name: Redact with the name tagger
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: python -m pip install ".[onnx]"
+      # The published 8-bit model, pinned so a new upload there can't change what this checks.
+      # It runs before torch is installed, as the onnx extra does without it.
+      - name: Find a name with the 8-bit ONNX model
+        run: |
+          hf download elajeff/greek-pii-redactor-ner-onnx --revision 94341b5b2a1c6a1e60b957f699534c614f97fcb5 --local-dir tagger-onnx
+          echo 'Ο Νίκος Παπαδόπουλος ήρθε.' > onnx.txt
+          greek-pii-redactor redact onnx.txt --model-dir tagger-onnx | tee out.txt
+          grep -q '\[PERSON_1\]' out.txt
+      # The PyTorch weights are 2 GB, so a tiny model with random weights stands in for them: it
+      # checks that the tagger loads and runs, not what it finds.
+      - name: Load and run a PyTorch model
+        run: |
+          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install ".[tagger]"
+          python - <<'EOF'
+          from transformers import AutoConfig, AutoModelForTokenClassification, AutoTokenizer
+
+          config = AutoConfig.from_pretrained(
+              "tagger-onnx",
+              hidden_size=32,
+              num_hidden_layers=1,
+              num_attention_heads=2,
+              intermediate_size=64,
+          )
+          AutoModelForTokenClassification.from_config(config).save_pretrained("tagger-random")
+          AutoTokenizer.from_pretrained("tagger-onnx").save_pretrained("tagger-random")
+          EOF
+          echo 'Ο Νίκος Παπαδόπουλος ήρθε.' > torch.txt
+          greek-pii-redactor redact torch.txt --model-dir tagger-random
+
   package:
     name: Build and check the package
     runs-on: ubuntu-latest
