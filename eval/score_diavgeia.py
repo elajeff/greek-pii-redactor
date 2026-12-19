@@ -3,15 +3,15 @@
 Like leaks.py, a gold span is hidden, a partial leak or a full leak by how many of its letters
 and digits the spans Redactor.redact replaces (spans_to_hide) cover, and the leak rate is
 (partial + full) / gold. Names are also counted per person per document: mentions that same_person
-matches are one person, who leaks if any of them is not fully hidden. Private people and officials
-are counted apart.
+matches are one person, who leaks if any of them is not fully hidden.
 
 Only counts are printed, never text from the documents, so the output can't be used to tune the
 system on them.
 
 --docs holds one NN.txt per document, --labels is a JSON list of
 {"id": "NN", "done": true, "spans": [[start, end, kind, surface], ...]} with offsets in code
-points. Without --model-dir only the rules run, so no names are hidden.
+points and kind one of name, afm, amka, iban, phone, email. Without --model-dir only the rules
+run, so no names are hidden.
 
 Run:
     python eval/score_diavgeia.py --docs <folder> --labels <file> --model-dir <weights dir>
@@ -29,8 +29,7 @@ from records import MODEL_DIR_HELP, require_model_dir
 from greek_pii_redactor.redact import KINDS, same_person, spans_to_hide
 from greek_pii_redactor.rules import Span
 
-NAME_KINDS = ("private", "official")
-GOLD_KINDS = (*NAME_KINDS, "afm", "amka", "iban", "phone", "email")
+GOLD_KINDS = ("name", "afm", "amka", "iban", "phone", "email")
 
 
 def load_documents(docs_dir: Path, labels_path: Path) -> list[tuple[str, list[list]]]:
@@ -60,29 +59,28 @@ def load_documents(docs_dir: Path, labels_path: Path) -> list[tuple[str, list[li
 
 def score(
     documents: list[tuple[str, list[list]]], detect_names: Callable[[str], list[Span]] | None
-) -> tuple[dict[str, Counter], dict[str, Counter], Counter]:
-    """Returns the outcomes per gold kind, the people and leaked people per name kind, and the
-    redacted spans that overlap no gold span per kind."""
+) -> tuple[dict[str, Counter], Counter, Counter]:
+    """Returns the outcomes per gold kind, the people and leaked people, and the redacted spans
+    that overlap no gold span per kind."""
     mentions = {kind: Counter() for kind in GOLD_KINDS}
-    people = {kind: Counter() for kind in NAME_KINDS}
+    people: Counter = Counter()
     outside_gold: Counter = Counter()
     for text, spans in documents:
         redacted = spans_to_hide(text, detect_names)
         hidden = hidden_characters(text, redacted)
         # [first surface, leaked] per person in this document
-        seen: dict[str, list[list]] = {kind: [] for kind in NAME_KINDS}
+        seen: list[list] = []
         for start, end, kind, surface in sorted(spans):
             outcome = leak_outcome(text, hidden, start, end)
             mentions[kind][outcome] += 1
-            if kind in NAME_KINDS:
-                person = next((p for p in seen[kind] if same_person(p[0], surface)), None)
+            if kind == "name":
+                person = next((p for p in seen if same_person(p[0], surface)), None)
                 if person is None:
                     person = [surface, False]
-                    seen[kind].append(person)
+                    seen.append(person)
                 person[1] |= outcome != "hidden"
-        for kind in NAME_KINDS:
-            people[kind]["gold"] += len(seen[kind])
-            people[kind]["leaked"] += sum(leaked for _, leaked in seen[kind])
+        people["gold"] += len(seen)
+        people["leaked"] += sum(leaked for _, leaked in seen)
         for span in redacted:
             if not any(start < span.end and span.start < end for start, end, *_ in spans):
                 outside_gold[span.kind] += 1
@@ -118,15 +116,13 @@ def main() -> None:
     for kind in GOLD_KINDS:
         counts = mentions[kind]
         leaked = counts["partial"] + counts["full"]
-        label = f"{kind} names" if kind in NAME_KINDS else kind.upper()
         print(
-            f"{label:<14}{counts.total():>6}{counts['hidden']:>8}{counts['partial']:>9}"
+            f"{kind.upper():<14}{counts.total():>6}{counts['hidden']:>8}{counts['partial']:>9}"
             f"{counts['full']:>6}{leak_rate(leaked, counts.total()):>11}"
         )
     print("\nPer person per document")
-    for kind in NAME_KINDS:
-        gold, leaked = people[kind]["gold"], people[kind]["leaked"]
-        print(f"{kind}: {leaked} of {gold} leak, leak rate {leak_rate(leaked, gold)}")
+    gold, leaked = people["gold"], people["leaked"]
+    print(f"{leaked} of {gold} people leak, leak rate {leak_rate(leaked, gold)}")
     outside_counts = ", ".join(f"{kind} {outside_gold[kind]}" for kind in KINDS)
     print(f"\nHidden outside gold spans: {outside_counts}")
 
