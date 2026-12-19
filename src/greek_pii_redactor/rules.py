@@ -94,20 +94,43 @@ EMAIL_PATTERN = re.compile(rf"[\w.+-]++(?:{EMAIL_AT})[\w-]+(?:\.[\w-]+)*\.[A-Za-
 # The local part always reads to the end of its run of local-part characters, so a start later in
 # the run matches only if the run's first character does.
 EMAIL_FROM_RUN_START = re.compile(rf"(?<![\w.+-]){EMAIL_PATTERN.pattern}")
-# Mobile 69 + 8 digits, landline 2 + 9 digits; a space or hyphen may sit between any two digits.
-# The country code may be in brackets, (+30), and so may a landline's area code. In the EETT
-# numbering plan the code after the 2 is 1 for Athens, 31, 41, 51, 61, 71 or 81 for six cities,
-# and three digits from 221 to 897 with no 0 or 1 in the middle for the rest. Written with the
-# next digit, the code in brackets has the shape (21x) 1234567, (2x1x) 123456 or (2xxxx) 12345.
-# The shapes are the plan's codes for 3 and 4 digits; for 5 they also take codes the plan lacks,
-# like (22500). Neither (252) 7247385 nor the year in a reference like (2012) 755-767 fits one.
-# Dots only in 3.3.4 groups, 694.123.4567: with dots anywhere, amounts like 2.345.678.901, IP
-# addresses like 245.66.91.136 and dates with a time like 26.10.12.10.50 match.
+# The geographic codes of the EETT numbering plan, as sent to the ITU in September 2021: 21 for
+# Athens, three digits for six cities and four for the rest. People write them with the next digit,
+# as in 210 or 2310.
+AREA_CODES = """
+    21 231 241 251 261 271 281
+    2221 2222 2223 2224 2226 2227 2228 2229 2231 2232 2233 2234 2235 2236 2237 2238 2241 2242 2243
+    2244 2245 2246 2247 2251 2252 2253 2254 2261 2262 2263 2264 2265 2266 2267 2268 2271 2272 2273
+    2274 2275 2281 2282 2283 2284 2285 2286 2287 2288 2289 2291 2292 2293 2294 2295 2296 2297 2298
+    2299
+    2321 2322 2323 2324 2325 2327 2331 2332 2333 2341 2343 2351 2352 2353 2371 2372 2373 2374 2375
+    2376 2377 2381 2382 2384 2385 2386 2391 2392 2393 2394 2395 2396 2397 2399
+    2421 2422 2423 2424 2425 2426 2427 2428 2431 2432 2433 2434 2441 2443 2444 2445 2461 2462 2463
+    2464 2465 2467 2468 2491 2492 2493 2494 2495
+    2521 2522 2523 2524 2531 2532 2533 2534 2535 2541 2542 2544 2551 2552 2553 2554 2555 2556 2591
+    2592 2593 2594
+    2621 2622 2623 2624 2625 2626 2631 2632 2634 2635 2641 2642 2643 2644 2645 2646 2647 2651 2653
+    2654 2655 2656 2657 2658 2659 2661 2662 2663 2664 2665 2666 2671 2674 2681 2682 2683 2684 2685
+    2691 2692 2693 2694 2695 2696
+    2721 2722 2723 2724 2725 2731 2732 2733 2734 2735 2736 2741 2742 2743 2744 2746 2747 2751 2752
+    2753 2754 2755 2757 2761 2763 2765 2791 2792 2795 2796 2797
+    2821 2822 2823 2824 2825 2831 2832 2833 2834 2841 2842 2843 2844 2891 2892 2893 2894 2895 2897
+"""
+# A phone has 10 digits and starts with 69 (mobile) or an area code (landline), however it is
+# grouped, so the dot in 224.101.2345 may fall inside the code. The codes are part of the pattern,
+# not a check after it: in 2420 210 123 4567 a check would reject 2420 210 123 and the real phone
+# would be skipped with it.
+PHONE_PREFIX = "|".join(["69", *("[ .-]?".join(code) for code in AREA_CODES.split())])
+# A space or hyphen may sit between any two digits after the 69 or the 2. The country code may be
+# in brackets, (+30), and so may an area code with its next digit: (21x) 1234567, (2x1x) 123456 or
+# (2xxxx) 12345. Neither (252) 7247385 nor (2101) 234567 closes the bracket in the right place.
+# Dots only in 3.3.4 groups, 694.123.4567: with dots anywhere, amounts like 2.310.678.901 and
+# dates with a time like 21.10.12.10.50 match.
 PHONE_PATTERN = re.compile(
-    rf"{NUMBER_START}(?:(?:\+30|0030|\((?:\+30|0030)\))[ -]?)?"
-    r"(?:69(?:[ -]?\d){8}|2(?:[ -]?\d){9}"
+    rf"{NUMBER_START}(?:(?:\+30|0030|\((?:\+30|0030)\))[ -]?)?(?=\(?(?:{PHONE_PREFIX}))"
+    r"(?:\d(?:[ -]?\d){9}"
     r"|\((?:21\d\)(?:[ -]?\d){7}|2[3-8]1\d\)(?:[ -]?\d){6}|2[2-8][2-9]\d{2}\)(?:[ -]?\d){5})"
-    rf"|(?:69|2\d)\d\.\d{{3}}\.\d{{4}}){NUMBER_END}"
+    rf"|\d{{3}}\.\d{{3}}\.\d{{4}}){NUMBER_END}"
 )
 
 
