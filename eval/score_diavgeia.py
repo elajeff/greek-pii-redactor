@@ -10,8 +10,9 @@ system on them.
 
 --docs holds one NN.txt per document, --labels is a JSON list of
 {"id": "NN", "done": true, "spans": [[start, end, kind, surface], ...]} with offsets in code
-points and kind one of name, afm, amka, iban, phone, email. Without --model-dir only the rules
-run, so no names are hidden.
+points and kind one of name, afm, amka, iban, phone, email. The surface text is optional, so
+eval/diavgeia_set.json (spans without text, no "done") works too; download its documents with
+eval/download_diavgeia.py. Without --model-dir only the rules run, so no names are hidden.
 
 Run:
     python eval/score_diavgeia.py --docs <folder> --labels <file> --model-dir <weights dir>
@@ -41,17 +42,19 @@ def load_documents(docs_dir: Path, labels_path: Path) -> list[tuple[str, list[li
         raise SystemExit(f"No labels entry for: {', '.join(unlabelled)}")
     if missing := sorted(labels.keys() - paths.keys()):
         raise SystemExit(f"No .txt in {docs_dir} for: {', '.join(missing)}")
-    if unfinished := sorted(name for name, entry in labels.items() if not entry["done"]):
+    if unfinished := sorted(name for name, entry in labels.items() if not entry.get("done", True)):
         raise SystemExit(f"Not done: {', '.join(unfinished)}")
 
     documents = []
     for name, path in sorted(paths.items()):
         text = path.read_text(encoding="utf-8")
-        for start, end, kind, surface in labels[name]["spans"]:
+        for start, end, kind, *surface in labels[name]["spans"]:
             # The messages give offsets only, so no document text is printed.
             if kind not in GOLD_KINDS:
                 raise SystemExit(f"Document {name}, span {start}-{end}: unknown kind")
-            if text[start:end] != surface:
+            if not 0 <= start < end <= len(text):
+                raise SystemExit(f"Document {name}, span {start}-{end}: outside the text")
+            if surface and text[start:end] != surface[0]:
                 raise SystemExit(f"Document {name}, span {start}-{end}: surface does not match")
         documents.append((text, labels[name]["spans"]))
     return documents
@@ -70,7 +73,8 @@ def score(
         hidden = hidden_characters(text, redacted)
         # [first surface, leaked] per person in this document
         seen: list[list] = []
-        for start, end, kind, surface in sorted(spans):
+        for start, end, kind, *_ in sorted(spans):
+            surface = text[start:end]
             outcome = leak_outcome(text, hidden, start, end)
             mentions[kind][outcome] += 1
             if kind == "name":
