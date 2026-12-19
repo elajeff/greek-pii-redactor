@@ -51,6 +51,32 @@ The script scores the same sentences again with all their text lowercased and th
 | --- | --- | --- | --- |
 | finds none | 0.548 / 0.291 | not run | 0.897 / 0.912 |
 
+## Diavgeia decisions
+
+50 decisions from [diavgeia.gov.gr](https://diavgeia.gov.gr), picked at random with seed 2026 from four groups (13 payments, 13 hirings, 12 contracts, 12 licences and other acts about one person), turned into text with `pdftotext` and labelled by hand: 342 name mentions (240 people), 42 ΑΦΜ, 3 ΑΜΚΑ, 3 IBAN, 41 phone numbers and 14 emails. The tagger didn't train on them. `eval/diavgeia_set.json` holds each document's ADA, a SHA-256 of its text and the labels as offsets with no text; `eval/download_diavgeia.py` fetches the PDFs and stops if a text differs from its hash.
+
+```powershell
+.\.venv\Scripts\python.exe eval/download_diavgeia.py --out data/diavgeia
+.\.venv\Scripts\python.exe eval/score_diavgeia.py --docs data/diavgeia/txt --labels eval/diavgeia_set.json --model-dir C:\Users\you\weights\xlmr-person
+.\.venv\Scripts\python.exe eval/score_diavgeia.py --docs data/diavgeia/txt --labels eval/diavgeia_set.json --presidio
+.\.venv\Scripts\python.exe eval/score_diavgeia.py --docs data/diavgeia/txt --labels eval/diavgeia_set.json
+```
+
+The script scores by the letters and digits of each labelled span, as in the leak counts below: hidden if all of them are redacted, partial if some are, full if none. A name in the table counts as found when it is hidden. Without `--model-dir` and `--presidio` only the rules run. Hidden / partial / full per mention:
+
+| | Gold | Rules only | Presidio + spaCy el | XLM-R tagger + rules |
+| --- | --- | --- | --- | --- |
+| Names | 342 | 0 / 0 / 342 | 163 / 20 / 159 | 309 / 13 / 20 |
+| ΑΦΜ | 42 | 40 / 2 / 0 | 0 / 0 / 42 | 40 / 2 / 0 |
+| ΑΜΚΑ | 3 | 3 / 0 / 0 | 0 / 0 / 3 | 3 / 0 / 0 |
+| IBAN | 3 | 3 / 0 / 0 | 3 / 0 / 0 | 3 / 0 / 0 |
+| Phone | 41 | 36 / 1 / 4 | 38 / 0 / 3 | 36 / 1 / 4 |
+| Email | 14 | 14 / 0 / 0 | 14 / 0 / 0 | 14 / 0 / 0 |
+
+Per person, 25 of the 240 people leak some part of a name with the tagger (0.104), 138 with Presidio (0.575) and all 240 with the rules only. The score counts a lone surname and the full name from the same document as two people. Presidio runs with no recognizer for ΑΦΜ or ΑΜΚΑ, so its zeros there come from the setup.
+
+The score also counts what gets hidden outside every labelled span. The tagger hides 38 names that aren't, Presidio 111; the rules hide 6 phone numbers that aren't and Presidio 13. The tagger's 38 are mostly job titles on payment forms (ΤΑΜΙΑΣ, ΛΑΒΩΝ), place names and company names, and the rules' 6 are five budget codes that start with 212, like an Athens landline, and one reference number. The rules hid 24 until I limited landlines to real area codes, which I did after seeing these documents, so the 6 isn't a result on unseen text. The phone row in the table came out the same before and after. 50 documents is a small set.
+
 ## Leaks
 
 An exact-span score counts a name found with the wrong boundary as missed, even when all of it gets redacted. What matters for privacy is whether any part of a name still reaches the LLM. `eval/leaks.py` takes the spans `redact` replaces and looks at the letters and digits of each labelled span: all of them redacted is hidden, some is a partial leak, none is a full leak. It prints every leak with the characters left visible.
@@ -201,6 +227,7 @@ The tagger gave the same counts on the GPU and on the CPU, and so did the rules 
 | [unimelb-nlp/wikiann](https://huggingface.co/datasets/unimelb-nlp/wikiann) (`el`) | training and testing | unknown; labels are machine-generated from Wikipedia |
 | [nmpartzio/elNER](https://github.com/nmpartzio/elNER) (elNER4) | training and testing | none stated in the repo |
 | [Universal NER Greek](https://github.com/UniversalNER/UNER_Greek_GDT) | testing | none stated in the repo; the [v2 paper](https://arxiv.org/abs/2604.12744) says all annotations are CC BY-SA 4.0, and the text is from [UD_Greek-GDT](https://github.com/UniversalDependencies/UD_Greek-GDT), CC BY-NC-SA 3.0 |
+| [Diavgeia](https://diavgeia.gov.gr) decisions, the 50 in `eval/diavgeia_set.json` | testing | published open government data |
 | Greek Wiktionary, through the [kaikki.org](https://kaikki.org/elwiktionary/rawdata.html) extract | the name forms in `--names-dir`, and checking the inflection rules | Wiktionary text is CC BY-SA 4.0; the kaikki.org page names no other licence |
 | [FacebookAI/xlm-roberta-large](https://huggingface.co/FacebookAI/xlm-roberta-large) | base model of the published tagger | MIT |
 | [FacebookAI/xlm-roberta-base](https://huggingface.co/FacebookAI/xlm-roberta-base) | base model of the older published version and the training script's default | MIT |

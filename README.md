@@ -8,29 +8,37 @@ Built with Python 3.13, PyTorch and Hugging Face Transformers (a fine-tuned XLM-
 
 ## How it compares
 
-I compared the name detection with Presidio (using its Greek spaCy model) and with a local LLM, qwen3:4b-instruct run through Ollama and asked to list the names in each sentence, all on real Greek text. A hit only counts if the detector marks exactly the right span. A wrong hit is a span that isn't a labelled name.
+I compared the name detection with Presidio (using its Greek spaCy model) and with a local LLM, qwen3:4b-instruct run through Ollama and asked to list the names in each sentence. The tagger never trained on either of these two sets:
 
-### WikiANN + elNER test sets
+| Names found, unseen text | Universal NER (509 names) | Diavgeia (342 names) | Both (851 names) | Wrong hits |
+| --- | --- | --- | --- | --- |
+| greek-pii-redactor | 467 (92%) | 309 (90%) | **776 (91%)** | 79 |
+| Presidio | 372 (73%) | 163 (48%) | 535 (63%) | 243 |
+| qwen3:4b-instruct | 371 (73%) | not run | | 245 on Universal NER |
 
-2000 sentences from each, Wikipedia and news, with 1906 names between them. I trained the tagger on the training splits of both.
+Universal NER is sentences from the Universal Dependencies Greek treebank, scored by exact span (`eval/evaluate.py`). Diavgeia is 50 government decisions I labelled by hand: payments, hirings, contracts and licences. A name counts as found when every letter of it is hidden (`eval/score_diavgeia.py`), so that column is looser than the first. A wrong hit is a hidden span that isn't a labelled name. The documents are downloaded by `eval/download_diavgeia.py`, and the labels are stored as offsets in `eval/diavgeia_set.json`. Both sets are small.
+
+On Diavgeia the same run also covers the IDs. Presidio has no Greek ΑΦΜ or ΑΜΚΑ recognizer in my setup, so its zeros there come from the setup, not from a weak recognizer.
+
+| IDs fully hidden, Diavgeia | Gold | greek-pii-redactor | Presidio |
+| --- | --- | --- | --- |
+| ΑΦΜ | 42 | 40 | 0 |
+| ΑΜΚΑ | 3 | 3 | 0 |
+| IBAN | 3 | 3 | 3 |
+| Phone | 41 | 36 | 38 |
+| Email | 14 | 14 | 14 |
+
+Presidio's Greek model was trained on the treebank the Universal NER sentences come from, though its name labels came from another corpus. With all the Universal NER text lowercased, greek-pii-redactor still finds 464 of the names, with 53 wrong hits, and Presidio 148, with 122.
+
+### Text the tagger trained on
+
+The WikiANN and elNER test sets, 2000 sentences each with 1906 names between them, from the same sources as the training splits:
 
 | | Names found (of 1906) | Wrong hits |
 | --- | --- | --- |
+| greek-pii-redactor | 1808 | 125 |
 | Presidio | 1436 | 450 |
 | qwen3:4b-instruct | 1329 | 534 |
-| greek-pii-redactor | 1808 | 125 |
-
-### Universal NER, which the tagger didn't train on
-
-The Greek part of Universal NER: 2521 sentences with 509 names.
-
-| | Names found (of 509) | Wrong hits |
-| --- | --- | --- |
-| Presidio | 372 | 132 |
-| qwen3:4b-instruct | 371 | 245 |
-| greek-pii-redactor | 467 | 41 |
-
-greek-pii-redactor finds 92% of the names, Presidio and the LLM 73%. Presidio's Greek model was trained on the treebank these sentences come from, though its name labels came from another corpus. With all the text lowercased, greek-pii-redactor still finds 464 of the names, with 53 wrong hits, and Presidio 148, with 122.
 
 ### Speed
 
