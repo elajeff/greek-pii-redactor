@@ -119,18 +119,21 @@ AREA_CODES = """
 # A phone has 10 digits and starts with 69 (mobile) or an area code (landline), however it is
 # grouped, so the dot in 224.101.2345 may fall inside the code. The codes are part of the pattern,
 # not a check after it: in 2420 210 123 4567 a check would reject 2420 210 123 and the real phone
-# would be skipped with it.
-PHONE_PREFIX = "|".join(["69", *("[ .-]?".join(code) for code in AREA_CODES.split())])
+# would be skipped with it. The 6 and 9 may be apart only when all ten digits are, as in
+# 6 9 3 4 5 8 3 0 5 9: the ages 6-9 10-12 13-15 have ten digits too.
+PHONE_PREFIX = "|".join(
+    [r"69|6[ -]9(?:[ -]\d){8}", *("[ .-]?".join(code) for code in AREA_CODES.split())]
+)
 # A space or hyphen may sit between any two digits after the 69 or the 2. The country code may be
 # in brackets, (+30), and so may an area code with its next digit: (21x) 1234567, (2x1x) 123456 or
 # (2xxxx) 12345. Neither (252) 7247385 nor (2101) 234567 closes the bracket in the right place.
-# Dots only in 3.3.4 groups, 694.123.4567: with dots anywhere, amounts like 2.310.678.901 and
-# dates with a time like 21.10.12.10.50 match.
+# Dots only in 3.3.4 or 4.3.3 groups, 694.123.4567 or 2310.688.111: with dots anywhere, amounts
+# like 2.310.678.901, decimals like 2310.688111 and dates with a time like 21.10.12.10.50 match.
 PHONE_PATTERN = re.compile(
     rf"{NUMBER_START}(?:(?:\+30|0030|\((?:\+30|0030)\))[ -]?)?(?=\(?(?:{PHONE_PREFIX}))"
     r"(?:\d(?:[ -]?\d){9}"
     r"|\((?:21\d\)(?:[ -]?\d){7}|2[3-8]1\d\)(?:[ -]?\d){6}|2[2-8][2-9]\d{2}\)(?:[ -]?\d){5})"
-    rf"|\d{{3}}\.\d{{3}}\.\d{{4}}){NUMBER_END}"
+    rf"|\d{{3}}\.\d{{3}}\.\d{{4}}|\d{{4}}\.\d{{3}}\.\d{{3}}){NUMBER_END}"
 )
 
 

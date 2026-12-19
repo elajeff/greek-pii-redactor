@@ -25,6 +25,8 @@ from greek_pii_redactor.rules import Span, find_ids, whole_words
         ("(2310) 123456", "PHONE"),
         ("(22410) 12345", "PHONE"),
         ("(+30) 694.123.4567", "PHONE"),
+        ("2310.688.111", "PHONE"),
+        ("6 9 3 4 5 8 3 0 5 9", "PHONE"),
         ("maria.papa+work@example.gr", "EMAIL"),
         ("info[at]eg.gov.gr", "EMAIL"),
         ("info (AT) eg.gov.gr", "EMAIL"),
@@ -84,6 +86,8 @@ def test_ignores_digits_inside_longer_run(text: str) -> None:
         "2420403001",  # nor is 2420
         "242.040.3001",
         "1 2 3 4 5 6 7 8 9 10",
+        "6-9 10-12 13-15",  # age ranges
+        "2310.688111",
     ],
 )
 def test_ignores_amounts_and_references_shaped_like_phones(text: str) -> None:
