@@ -80,6 +80,10 @@ def test_ignores_digits_inside_longer_run(text: str) -> None:
         "Σύνολο (252) 7247385",
         "(2101) 234567",
         "(25000) 12345",
+        "(22500) 12345",  # 2250 is not an area code
+        "2420403001",  # nor is 2420
+        "242.040.3001",
+        "1 2 3 4 5 6 7 8 9 10",
     ],
 )
 def test_ignores_amounts_and_references_shaped_like_phones(text: str) -> None:
@@ -106,6 +110,7 @@ def test_several_ids_in_one_sentence() -> None:
     [
         ("123456783 15038512347", [Span(0, 9, "AFM"), Span(10, 21, "AMKA")]),
         ("2101234567, 6912345678", [Span(0, 10, "PHONE"), Span(12, 22, "PHONE")]),
+        ("2420 210 123 4567", [Span(5, 17, "PHONE")]),
     ],
 )
 def test_finds_ids_separated_by_one_space(text: str, spans: list[Span]) -> None:

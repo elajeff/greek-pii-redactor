@@ -97,7 +97,7 @@ IDs are found by the rules alone, so the script also makes copies of the whole s
 | ΑΦΜ, a 0 as O | 307 | 0 / 0 / 307 |
 | ΑΜΚΑ as 110298 31705 | 500 | 500 / 0 / 0 |
 | ΑΜΚΑ, two digits swapped | 500 | 7 / 0 / 493 |
-| ΑΜΚΑ, a 0 as O | 484 | 0 / 13 / 471 |
+| ΑΜΚΑ, a 0 as O | 484 | 0 / 5 / 479 |
 | IBAN in lowercase | 713 | 713 / 0 / 0 |
 | IBAN with hyphens between the groups | 713 | 713 / 0 / 0 |
 | IBAN, two digits swapped | 713 | 0 / 0 / 713 |
@@ -106,11 +106,11 @@ IDs are found by the rules alone, so the script also makes copies of the whole s
 | Phone as (+30) 210 1234567 | 1024 | 1024 / 0 / 0 |
 | Landline as (210) 1234567 | 406 | 406 / 0 / 0 |
 | Landline as +30 (210) 1234567 | 406 | 406 / 0 / 0 |
-| Phone, two digits swapped | 1024 | 796 / 0 / 228 |
+| Phone, two digits swapped | 1024 | 748 / 0 / 276 |
 | Phone, a 0 as O | 757 | 0 / 0 / 757 |
 | Email with [at] for @ | 493 | 493 / 0 / 0 |
 
-Spaced ΑΦΜ and ΑΜΚΑ, lowercase or hyphenated IBANs and emails with [at] are hidden. A dotted ΑΦΜ isn't, because the rules don't take dots: amounts are written with them, and 425.679.554 € passes the ΑΦΜ check. Phones with dots in 3.3.4 groups or with `(+30)` are hidden. The rules take an area code in brackets only in a shape from the EETT numbering plan: (210) 1234567 in Athens, (2310) 123456 in Thessaloniki and five other cities, and five digits like (22410) 12345 for the rest. The 3- and 4-digit shapes are exactly the plan's codes, while the 5-digit shape also takes codes the plan doesn't have, such as (22500). The copy puts each landline's own area code in brackets, such as (2310) 123456, and all 406 are hidden. A swapped digit hides a ΑΦΜ, ΑΜΚΑ or IBAN only when the new number still passes the check digit by chance (13 ΑΦΜ, 7 ΑΜΚΑ, no IBAN, plus 2 IBANs with an O), while a phone has no check digit and stays hidden unless the swap breaks its 69 or 2 start, as in all 228 that leak.
+Spaced ΑΦΜ and ΑΜΚΑ, lowercase or hyphenated IBANs and emails with [at] are hidden. A dotted ΑΦΜ isn't, because the rules don't take dots: amounts are written with them, and 425.679.554 € passes the ΑΦΜ check. Phones with dots in 3.3.4 groups or with `(+30)` are hidden. A landline has to start with an area code from the EETT numbering plan, with or without brackets. In brackets the code is written with the next digit: (210) 1234567 in Athens, (2310) 123456 in Thessaloniki and five other cities, and five digits like (22410) 12345 for the rest. The copy puts each landline's own area code in brackets, such as (2310) 123456, and all 406 are hidden. A swapped digit hides a ΑΦΜ, ΑΜΚΑ or IBAN only when the new number still passes the check digit by chance (13 ΑΦΜ, 7 ΑΜΚΑ, no IBAN, plus 2 IBANs with an O), while a phone has no check digit and stays hidden unless the swap breaks its start. Of the 276 that leak, 228 no longer start with 69 or 2, and 48 are landlines whose area code turned into one the plan doesn't have. Those 48 were hidden when any 2 followed by 9 digits counted as a phone, but so were budget codes like 2420403001. In the 5 partial ΑΜΚΑ leaks the digits before or after the O pass as a phone (3) or a ΑΦΜ (2).
 
 ## WikiANN el
 
