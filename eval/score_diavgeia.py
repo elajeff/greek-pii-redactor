@@ -13,9 +13,11 @@ system on them.
 points and kind one of name, afm, amka, iban, phone, email. The surface text is optional, so
 eval/diavgeia_set.json (spans without text, no "done") works too; download its documents with
 eval/download_diavgeia.py. Without --model-dir only the rules run, so no names are hidden.
+--presidio hides what Presidio finds instead of our rules and tagger.
 
 Run:
     python eval/score_diavgeia.py --docs <folder> --labels <file> --model-dir <weights dir>
+    python eval/score_diavgeia.py --docs <folder> --labels <file> --presidio
 """
 
 import argparse
@@ -61,7 +63,7 @@ def load_documents(docs_dir: Path, labels_path: Path) -> list[tuple[str, list[li
 
 
 def score(
-    documents: list[tuple[str, list[list]]], detect_names: Callable[[str], list[Span]] | None
+    documents: list[tuple[str, list[list]]], hide: Callable[[str], list[Span]]
 ) -> tuple[dict[str, Counter], Counter, Counter]:
     """Returns the outcomes per gold kind, the people and leaked people, and the redacted spans
     that overlap no gold span per kind."""
@@ -69,7 +71,7 @@ def score(
     people: Counter = Counter()
     outside_gold: Counter = Counter()
     for text, spans in documents:
-        redacted = spans_to_hide(text, detect_names)
+        redacted = hide(text)
         hidden = hidden_characters(text, redacted)
         # [first surface, leaked] per person in this document
         seen: list[list] = []
@@ -99,21 +101,35 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--docs", type=Path, required=True)
     parser.add_argument("--labels", type=Path, required=True)
-    parser.add_argument("--model-dir", type=Path, help=MODEL_DIR_HELP)
+    which = parser.add_mutually_exclusive_group()
+    which.add_argument("--model-dir", type=Path, help=MODEL_DIR_HELP)
+    which.add_argument("--presidio", action="store_true", help="score Presidio instead")
     args = parser.parse_args()
     if args.model_dir:
         require_model_dir(args.model_dir)
     documents = load_documents(args.docs, args.labels)
 
-    detect_names = None
-    if args.model_dir:
-        # Imported here so the rules-only run works without torch and transformers installed.
-        from greek_pii_redactor.tagger import load_tagger
+    if args.presidio:
+        # Imported here so the other runs work without Presidio and spaCy installed.
+        from evaluate import build_presidio
 
-        detect_names = load_tagger(args.model_dir)
-    mentions, people, outside_gold = score(documents, detect_names)
+        hide = build_presidio()
+        names = "Presidio + spaCy el"
+    else:
+        detect_names = None
+        if args.model_dir:
+            # Imported here so the rules-only run works without torch and transformers installed.
+            from greek_pii_redactor.tagger import load_tagger
 
-    print(f"Names: {args.model_dir or 'none, rules only'}")
+            detect_names = load_tagger(args.model_dir)
+
+        def hide(text: str) -> list[Span]:
+            return spans_to_hide(text, detect_names)
+
+        names = args.model_dir or "none, rules only"
+    mentions, people, outside_gold = score(documents, hide)
+
+    print(f"Names: {names}")
     print(f"Documents: {len(documents)}")
     print("\nPer mention")
     print(f"{'kind':<14}{'gold':>6}{'hidden':>8}{'partial':>9}{'full':>6}{'leak rate':>11}")
