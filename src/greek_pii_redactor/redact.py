@@ -36,6 +36,10 @@ PLACEHOLDER_PATTERN = re.compile(rf"\[({'|'.join(KINDS)})_\d+\]")
 # writes placeholders back bare, and a chat sends them again in the next turn. A `]` is taken
 # only after a `[`, so the brackets of link text like `[Γράψε στον PERSON_1](...)` stay.
 REPLY_PLACEHOLDER_PATTERN = re.compile(rf"(\[)?\b(({'|'.join(KINDS)})_\d+)\b(?(1)\])")
+KIND_STARTS = "|".join(kind[:end] for kind in KINDS for end in range(1, len(kind) + 1))
+# The end of a text that may still become a placeholder, or one with a longer number. Matches
+# the empty string at the end when there is none.
+PLACEHOLDER_START_PATTERN = re.compile(rf"\[?(?:\b(?:{KIND_STARTS}|(?:{'|'.join(KINDS)})_\d*))?\Z")
 
 # A one-letter stem would join unrelated names; Ζωή/Ζωής and Άρης/Άρη have two.
 MIN_STEM = 2
@@ -535,47 +539,80 @@ def pick_form(forms: list[dict[str, str]], word: str, names: Names | None) -> st
     return derive_form(forms, context.case, context.gender, names) or forms[0]["text"]
 
 
-def restore(reply: str, placeholders: Placeholders, names: Names | None = None) -> str:
-    # A tag can span lines, and browsers drop line breaks from a URL. Where a tag, comment or raw
-    # text ends is easy to get wrong, so no placeholder after the first `<` followed by an ASCII
-    # letter, `!`, `?` or `/` is restored.
-    first_tag = re.search("<[a-zA-Z!?/]", reply)
-    tags_start = first_tag.start() if first_tag else len(reply)
-    # A line is read once, a piece per placeholder, not again from its start for each one. A piece
-    # starts at the placeholder before it, so a `](` made of its `]` is in the piece.
-    piece_start = 0
-    line_in_url = False
+def has_marker(text: str) -> bool:
+    # Entities are decoded, as markdown and HTML decode them in URLs. The text is checked in
+    # two views: `\` as `/`, as browsers read it in a URL, and `\` dropped, as markdown drops
+    # it before punctuation (`http\:x.gr` is `http:x.gr`). `http:x.gr` with no slashes still
+    # loads from x.gr on an https page, and `https:x.gr` on an http one.
+    decoded = html.unescape(text).lower()
+    return any(
+        marker in view
+        for view in (decoded.replace("\\", "/"), decoded.replace("\\", ""))
+        for marker in ("//", "www.", "](", "<", "http:", "https:")
+    )
 
-    def has_marker(text: str) -> bool:
-        # Entities are decoded, as markdown and HTML decode them in URLs. The text is checked in
-        # two views: `\` as `/`, as browsers read it in a URL, and `\` dropped, as markdown drops
-        # it before punctuation (`http\:x.gr` is `http:x.gr`). `http:x.gr` with no slashes still
-        # loads from x.gr on an https page, and `https:x.gr` on an http one.
-        decoded = html.unescape(text).lower()
-        return any(
-            marker in view
-            for view in (decoded.replace("\\", "/"), decoded.replace("\\", ""))
-            for marker in ("//", "www.", "](", "<", "http:", "https:")
+
+class Restorer:
+    """Restores one reply that arrives in pieces. All that feed and finish return, joined, is what
+    restore gives for the whole reply."""
+
+    def __init__(self, placeholders: Placeholders, names: Names | None = None) -> None:
+        self._placeholders = placeholders
+        self._names = names
+        self._reply = ""
+        self._returned = 0  # how much of the reply feed has given back
+        # A line is read once, a piece per placeholder, not again from its start for each one. A
+        # piece starts at the placeholder before it, so a `](` made of its `]` is in the piece.
+        self._piece_start = 0
+        self._line_in_url = False
+        self._after_tag = False
+
+    def feed(self, text: str) -> str:
+        """Takes the next piece. The end of the reply so far is held back while it may still
+        become a placeholder."""
+        self._reply += text
+        held = PLACEHOLDER_START_PATTERN.search(self._reply, self._returned)
+        return self._restore_up_to(held.start())
+
+    def finish(self) -> str:
+        return self._restore_up_to(len(self._reply))
+
+    def _restore_up_to(self, end: int) -> str:
+        restored = []
+        for match in REPLY_PLACEHOLDER_PATTERN.finditer(self._reply, self._returned, end):
+            restored += [self._reply[self._returned : match.start()], self._original(match)]
+            self._returned = match.end()
+        restored.append(self._reply[self._returned : end])
+        self._returned = end
+        return "".join(restored)
+
+    def _original(self, match: re.Match[str]) -> str:
+        # A tag can span lines, and browsers drop line breaks from a URL. Where a tag, comment or
+        # raw text ends is easy to get wrong, so no placeholder after the first `<` followed by an
+        # ASCII letter, `!`, `?` or `/` is restored. That letter can be the placeholder's own
+        # first one, as in `<PERSON_1`.
+        self._after_tag = self._after_tag or bool(
+            re.search("<[a-zA-Z!?/]", self._reply[self._piece_start : match.start() + 1])
         )
-
-    def original(match: re.Match[str]) -> str:
-        nonlocal piece_start, line_in_url
         # A chat UI can load the images it renders, so a value restored into a URL is sent to
         # that site. Anything earlier on the line that may start a URL or a tag blocks it. The
         # piece ends where this placeholder starts, so an entity cut there is decoded as cut.
-        piece = reply[piece_start : match.start()]
+        piece = self._reply[self._piece_start : match.start()]
         newline = piece.rfind("\n")
         if newline >= 0:
             piece = piece[newline + 1 :]
-            line_in_url = False
-        line_in_url = line_in_url or has_marker(piece)
-        piece_start = match.start()
-        forms = placeholders.get(f"[{match.group(2)}]")
-        if forms is None or line_in_url or match.start() > tags_start:
+            self._line_in_url = False
+        self._line_in_url = self._line_in_url or has_marker(piece)
+        self._piece_start = match.start()
+        forms = self._placeholders.get(f"[{match.group(2)}]")
+        if forms is None or self._line_in_url or self._after_tag:
             # Brackets off, so the next turn of a chat does not trip redact's placeholder check.
             return match.group(2)
         if match.group(3) == "PERSON":
-            return pick_form(forms, word_before(reply, match.start()), names)
+            return pick_form(forms, word_before(self._reply, match.start()), self._names)
         return forms[0]["text"]
 
-    return REPLY_PLACEHOLDER_PATTERN.sub(original, reply)
+
+def restore(reply: str, placeholders: Placeholders, names: Names | None = None) -> str:
+    restorer = Restorer(placeholders, names)
+    return restorer.feed(reply) + restorer.finish()

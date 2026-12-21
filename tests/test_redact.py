@@ -5,7 +5,7 @@ from collections.abc import Callable
 import pytest
 
 from greek_pii_redactor.names import Names
-from greek_pii_redactor.redact import redact, restore
+from greek_pii_redactor.redact import Restorer, redact, restore
 from greek_pii_redactor.rules import Span
 
 
@@ -544,6 +544,8 @@ def test_restore_takes_placeholders_written_without_brackets(reply: str, expecte
         ('<img src="https://x.gr/?d=\n[AFM_1]">', '<img src="https://x.gr/?d=\nAFM_1">'),
         ('<img alt=">" src="//x.gr/?d=\n[AFM_1]">', '<img alt=">" src="//x.gr/?d=\nAFM_1">'),
         ('x <!--\n<img src="//x.gr/?d=\n[AFM_1]">', 'x <!--\n<img src="//x.gr/?d=\nAFM_1">'),
+        ("<PERSON_1>\n[AFM_1]", "<PERSON_1>\nAFM_1"),
+        ("https://x.gr/?a=[AFM_1]&b=[PERSON_1]", "https://x.gr/?a=AFM_1&b=PERSON_1"),
         ("Ο [PERSON_1] ήρθε.\n<p>x</p>", "Ο Νίκος Παπαδόπουλος ήρθε.\n<p>x</p>"),
         ("https://x.gr\nΟ [PERSON_1] ήρθε.", "https://x.gr\nΟ Νίκος Παπαδόπουλος ήρθε."),
         ("Ο [PERSON_1] έχει ΑΦΜ [AFM_1].", "Ο Νίκος Παπαδόπουλος έχει ΑΦΜ 123456783."),
@@ -555,6 +557,38 @@ def test_restore_leaves_placeholders_in_urls(reply: str, expected: str) -> None:
     text = "Ο Νίκος Παπαδόπουλος, ΑΦΜ 123456783, τηλ. 6912345678."
     _, placeholders = redact(text, find_names("Νίκος Παπαδόπουλος"))
     assert restore(reply, placeholders) == expected
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "Το σπίτι του [PERSON_1], και η κυρία [PERSON_2].",
+        "| PERSON_1 | AFM_1 |",
+        "PERSON_1 ή PERSON_12",
+        "Ο [PERSON_1 ήρθε, γράψε στον [PERSON_1",
+        "https://x.gr/?d=[AFM_1]\nΑΦΜ [AFM_1]",
+        "ΑΦΜ [AFM_1] <PERSON_1\nΑΦΜ [AFM_1]",
+    ],
+)
+def test_reply_in_pieces_is_restored_like_the_whole_reply(reply: str) -> None:
+    text = "Ο Νίκος Παπαδόπουλος, ΑΦΜ 123456783, και η Μαρία Παππά."
+    _, placeholders = redact(text, find_names("Νίκος Παπαδόπουλος", "Μαρία Παππά"))
+    restorer = Restorer(placeholders)
+    pieces = [restorer.feed(character) for character in reply]
+    assert "".join(pieces) + restorer.finish() == restore(reply, placeholders)
+
+
+@pytest.mark.parametrize(
+    "piece, returned",
+    [
+        ("Ο Νίκος ήρθε", "Ο Νίκος ήρθε"),
+        ("see the MAP", "see the MAP"),
+        ("Ο [PERS", "Ο "),
+        ("Ο PERSON_1", "Ο "),
+    ],
+)
+def test_only_a_possible_placeholder_is_held_back(piece: str, returned: str) -> None:
+    assert Restorer({}).feed(piece) == returned
 
 
 @pytest.mark.parametrize("spans", [[(2, 7), (2, 20)], [(8, 20), (2, 13)]])

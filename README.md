@@ -49,7 +49,7 @@ For the 2000 WikiANN sentences greek-pii-redactor takes 16 seconds on my RTX 507
 - `redact` swaps names and IDs for placeholders and returns the mapping; `restore` puts them back into the LLM's reply.
 - IDs (ΑΦΜ, ΑΜΚΑ, IBAN, phone numbers, emails) are found by rules, and names by the tagger. ΑΦΜ, ΑΜΚΑ and IBAN only count when their check digit is right, so a mistyped number is left alone.
 - The same person in different Greek cases gets one placeholder. On restore, the word before the placeholder sets the case: with Νίκος Παπαδόπουλος in the input, «του [PERSON_1]» comes back as «του Νίκου Παπαδοπούλου».
-- `greek-pii-redactor serve` runs a local proxy that speaks the OpenAI chat completions API and does both steps around every request.
+- `greek-pii-redactor serve` runs a local proxy that speaks the OpenAI chat completions API, streaming included, and does both steps around every request.
 - `greek-pii-redactor redact` and `restore` do the same for files.
 
 ## Running it
@@ -109,7 +109,7 @@ From the repository root:
 
 ## Limitations
 
-This is a learning project, not a tested privacy tool. Only names and the five ID kinds are replaced: addresses, ID card numbers, dates of birth and the names the tagger misses go to the upstream as they are. Names in capitals or in lowercase have only been tested as copies of the Universal NER and synthetic sentences, not as text people wrote that way, and in capitals more of them leak than as written. The LLM can rewrite a placeholder. Restore also takes one without brackets (`ΑΦΜ: AFM_1`), but any other change, such as `afm_1` or `AFM 1`, leaves the placeholder in the reply instead of the value. Restore can put a name in the wrong Greek case, and the known cases are listed in [docs/restore.md](https://github.com/elajeff/greek-pii-redactor/blob/main/docs/restore.md#known-limits). The proxy has no streaming and no tools, and training the tagger needs a CUDA GPU.
+This is a learning project, not a tested privacy tool. Only names and the five ID kinds are replaced: addresses, ID card numbers, dates of birth and the names the tagger misses go to the upstream as they are. Names in capitals or in lowercase have only been tested as copies of the Universal NER and synthetic sentences, not as text people wrote that way, and in capitals more of them leak than as written. The LLM can rewrite a placeholder. Restore also takes one without brackets (`ΑΦΜ: AFM_1`), but any other change, such as `afm_1` or `AFM 1`, leaves the placeholder in the reply instead of the value. Restore can put a name in the wrong Greek case, and the known cases are listed in [docs/restore.md](https://github.com/elajeff/greek-pii-redactor/blob/main/docs/restore.md#known-limits). The proxy doesn't take tools, and training the tagger needs a CUDA GPU.
 
 ## License
 

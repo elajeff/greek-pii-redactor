@@ -13,8 +13,8 @@ It listens on `http://127.0.0.1:8080/v1` and passes the `Authorization` header o
 
 What it refuses with a 400, without forwarding anything:
 
-- `"stream": true`, tools and function calls
-- any request field outside `model`, `messages`, `temperature`, `top_p`, `max_tokens`, `max_completion_tokens`, `seed`, `stop`, `n`, `presence_penalty`, `frequency_penalty` and `stream`, or one of these with the wrong type
+- tools and function calls
+- any request field outside `model`, `messages`, `temperature`, `top_p`, `max_tokens`, `max_completion_tokens`, `seed`, `stop`, `n`, `presence_penalty`, `frequency_penalty` and `stream` (so `stream_options` too), or one of these with the wrong type
 - message keys other than `role` and `content`, a role other than `system`, `developer`, `user` and `assistant`, a `content` that is null, and parts other than `{"type": "text", "text": ...}`
 - a message that already contains a placeholder
 
@@ -24,7 +24,9 @@ Message text and `stop` strings are redacted. Text parts in the same message are
 
 In the reply, the message `content` is restored, whether it's a string or a list of parts; in a list only the `text` parts are. A `thinking` part (Mistral's reasoning trace), `refusal` and `reasoning_content` keep their placeholders.
 
-If the upstream can't be reached it answers 502 with only the error type. Requests are redacted one at a time. `eval/latency.py` measures the time the proxy adds per request against an in-process fake upstream.
+With `"stream": true` the `content` of each chunk's `delta` is restored as it arrives. A placeholder can be split over several chunks, so text that may be the start of one is held back until more text for that choice settles it, or sent in the chunk with its `finish_reason`: `[PERS`, but also `PERSON_1`, which may still become `PERSON_12`. If the stream ends without a `finish_reason`, the text held back is dropped. Lines that aren't chat chunks, such as comments and `data: [DONE]`, are passed on as they are. If the upstream ignores `stream` and answers with plain JSON, so does the proxy.
+
+If the upstream can't be reached it answers 502 with only the error type. If the upstream breaks in the middle of a stream, the 200 is already sent, so the last event is `data: {"error": {"message": "..."}}` with the same text, and there is no `data: [DONE]`. Requests are redacted one at a time. `eval/latency.py` measures the time the proxy adds per request against an in-process fake upstream.
 
 ## Command line
 

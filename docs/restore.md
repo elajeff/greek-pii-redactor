@@ -23,6 +23,8 @@
 
 The same ID written two ways, such as 291 417 771 and 291-417-771, gets one placeholder, and `restore` writes it back the first way.
 
+For a reply that arrives in pieces there is `Restorer(mapping)` in the same module. `feed(piece)` returns the restored text up to anything that may still become a placeholder, and `finish()` returns the rest at the end of the reply.
+
 Pass `redact` a name detector as its second argument to replace names too, for example the tagger from `load_tagger` in `greek_pii_redactor.tagger` (see [the name tagger](name-tagger.md)). The same person in different Greek cases gets one placeholder (`[PERSON_1]` for Νίκος and Νίκου).
 
 ## Greek cases
