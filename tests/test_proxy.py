@@ -1,6 +1,9 @@
 import json
 import re
+import threading
+import time
 from collections.abc import AsyncIterator, Iterator
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 
 import httpx
@@ -193,6 +196,48 @@ def test_upstream_breaking_mid_stream_gives_an_error_event() -> None:
     chunk, error = [json.loads(line[6:]) for line in response.text.splitlines() if line]
     assert chunk["choices"][0]["delta"]["content"] == "Γεια"
     assert error["error"]["message"] == "could not get a reply from the upstream (ReadError)"
+
+
+def test_other_requests_are_answered_while_one_is_redacted() -> None:
+    redacting, answered = threading.Event(), threading.Event()
+    answered_in_time = []
+
+    def slow_find_name(text: str) -> list[Span]:
+        redacting.set()
+        answered_in_time.append(answered.wait(timeout=5))
+        return []
+
+    upstream, _ = fake_upstream()
+    app = create_app("http://upstream/v1", slow_find_name, httpx.ASGITransport(app=upstream))
+    with TestClient(app) as proxy, ThreadPoolExecutor() as clients:
+        slow = clients.submit(proxy.post, "/v1/chat/completions", json={"messages": USER_HI})
+        assert redacting.wait(timeout=5)
+        assert proxy.post("/v1/chat/completions", content=b"{").status_code == 400
+        answered.set()
+        assert slow.result().status_code == 200
+    assert answered_in_time == [True]
+
+
+def test_requests_are_redacted_one_at_a_time() -> None:
+    running = threading.Lock()
+    overlaps = []
+
+    def find_name_alone(text: str) -> list[Span]:
+        overlaps.append(not running.acquire(blocking=False))
+        time.sleep(0.05)
+        if not overlaps[-1]:
+            running.release()
+        return []
+
+    upstream, _ = fake_upstream()
+    app = create_app("http://upstream/v1", find_name_alone, httpx.ASGITransport(app=upstream))
+    with TestClient(app) as proxy, ThreadPoolExecutor() as clients:
+        requests = [
+            clients.submit(proxy.post, "/v1/chat/completions", json={"messages": USER_HI})
+            for _ in range(3)
+        ]
+        assert [request.result().status_code for request in requests] == [200] * 3
+    assert overlaps == [False] * 3
 
 
 def test_unreachable_upstream_gives_502_without_the_request_text() -> None:

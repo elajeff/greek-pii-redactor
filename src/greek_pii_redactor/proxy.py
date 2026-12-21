@@ -28,9 +28,11 @@ The proxy never logs a request or a reply. Run uvicorn with the access log off (
 command does): it would print the request path and query string, which can hold personal data.
 """
 
+import asyncio
 import json
 from collections import defaultdict
 from collections.abc import AsyncIterator, Callable
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from http.cookiejar import CookieJar, DefaultCookiePolicy
 
@@ -45,7 +47,7 @@ from greek_pii_redactor.rules import Span
 
 # Local models can take a while to answer; this only stops a hung upstream from holding a request.
 UPSTREAM_TIMEOUT_SECONDS = 120
-# Requests are redacted one at a time, so one huge body would hold up every other request.
+# Requests are redacted one at a time, so one huge body would hold up every request after it.
 MAX_BODY_BYTES = 2_000_000
 ALLOWED_FIELDS = (
     "model",
@@ -262,7 +264,10 @@ def create_app(
         )
         async with client:
             app.state.client = client
-            yield
+            # Off the event loop, so a long text doesn't stop the other replies. One thread, because
+            # the tagger is not known to be safe to call from several.
+            with ThreadPoolExecutor(max_workers=1) as app.state.redact_thread:
+                yield
 
     app = FastAPI(lifespan=lifespan)
 
@@ -286,10 +291,10 @@ def create_app(
         except UnicodeEncodeError:
             return error_response(400, "request body is not valid UTF-8 (lone surrogate)")
 
-        # Runs on the event loop, so requests are redacted one at a time: the tagger is not
-        # known to be safe to call from several threads.
         try:
-            placeholders = redact_request(body, detect_names)
+            placeholders = await asyncio.get_running_loop().run_in_executor(
+                app.state.redact_thread, redact_request, body, detect_names
+            )
         except ValueError as error:
             return error_response(400, str(error))
 

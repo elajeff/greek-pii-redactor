@@ -27,7 +27,7 @@ In the reply, the message `content` is restored, whether it's a string or a list
 
 With `"stream": true` the `content` of each chunk's `delta` is restored as it arrives. A placeholder can be split over several chunks, so text that may be the start of one is held back until more text for that choice settles it, or sent in the chunk with its `finish_reason`: `[PERS`, but also `PERSON_1`, which may still become `PERSON_12`. If the stream ends without a `finish_reason`, the text held back is dropped. Lines that aren't chat chunks, such as comments and `data: [DONE]`, are passed on as they are. If the upstream ignores `stream` and answers with plain JSON, so does the proxy.
 
-If the upstream can't be reached it answers 502 with only the error type. If the upstream breaks in the middle of a stream, the 200 is already sent, so the last event is `data: {"error": {"message": "..."}}` with the same text, and there is no `data: [DONE]`. Requests are redacted one at a time. `eval/latency.py` measures the time the proxy adds per request against an in-process fake upstream.
+If the upstream can't be reached it answers 502 with only the error type. If the upstream breaks in the middle of a stream, the 200 is already sent, so the last event is `data: {"error": {"message": "..."}}` with the same text, and there is no `data: [DONE]`. Requests are redacted one at a time, on a separate thread: a long message holds up the requests after it, but not the replies already coming back. `eval/latency.py` measures the time the proxy adds per request against an in-process fake upstream.
 
 ## Command line
 
