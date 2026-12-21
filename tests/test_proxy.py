@@ -1,6 +1,6 @@
 import json
 import re
-from collections.abc import Iterator
+from collections.abc import AsyncIterator, Iterator
 from contextlib import contextmanager
 
 import httpx
@@ -126,6 +126,67 @@ def test_text_parts_of_a_reply_are_restored() -> None:
     assert parts[1] == {"type": "text", "text": f"Noted: {NAME}."}
 
 
+def stream_of(
+    pieces: list[bytes], error: httpx.HTTPError | None = None
+) -> tuple[httpx.MockTransport, list[dict]]:
+    """An upstream that streams the pieces, one network read each, then breaks if given an error."""
+    received: list[dict] = []
+
+    async def body() -> AsyncIterator[bytes]:
+        for piece in pieces:
+            yield piece
+        if error:
+            raise error
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        received.append(json.loads(request.content))
+        return httpx.Response(200, headers={"Content-Type": "text/event-stream"}, content=body())
+
+    return httpx.MockTransport(answer), received
+
+
+def event(index: int, content: str, finish_reason: str | None = None) -> bytes:
+    choice = {"index": index, "delta": {"content": content}, "finish_reason": finish_reason}
+    return f"data: {json.dumps({'choices': [choice]})}\n\n".encode()
+
+
+def test_streamed_reply_is_restored() -> None:
+    stream = b"".join(
+        [
+            event(0, "Ο [PER"),
+            event(1, "ΑΦΜ AF"),
+            event(0, "SON_1] ήρθε, ο PERSON"),
+            event(1, "M_1", "stop"),
+            event(0, "_1", "stop"),
+            b"data: [DONE]\n\n",
+        ]
+    )
+    # Cut inside an event, so a read holds one event and part of the next.
+    transport, received = stream_of([stream[:90], stream[90:]])
+    request = {"stream": True, "n": 2, "messages": [{"role": "user", "content": MESSAGE}]}
+    with proxy_to(transport) as proxy:
+        response = proxy.post("/v1/chat/completions", json=request)
+    assert response.headers["content-type"].startswith("text/event-stream")
+    *events, done, end = response.text.split("\n\n")
+    texts = ["", ""]
+    for line in events:
+        choice = json.loads(line.removeprefix("data: "))["choices"][0]
+        texts[choice["index"]] += choice["delta"]["content"]
+    assert texts == [f"Ο {NAME} ήρθε, ο {NAME}", f"ΑΦΜ {AFM}"]
+    assert (done, end) == ("data: [DONE]", "")
+    assert received[0]["stream"] is True
+    assert received[0]["messages"][0]["content"] == "Ο [PERSON_1], ΑΦΜ [AFM_1], email [EMAIL_1]."
+
+
+def test_upstream_breaking_mid_stream_gives_an_error_event() -> None:
+    transport, _ = stream_of([event(0, "Γεια")], httpx.ReadError("secret detail"))
+    with proxy_to(transport) as proxy:
+        response = proxy.post("/v1/chat/completions", json={"stream": True, "messages": USER_HI})
+    chunk, error = [json.loads(line[6:]) for line in response.text.splitlines() if line]
+    assert chunk["choices"][0]["delta"]["content"] == "Γεια"
+    assert error["error"]["message"] == "could not get a reply from the upstream (ReadError)"
+
+
 def test_unreachable_upstream_gives_502_without_the_request_text() -> None:
     def refuse(request: httpx.Request) -> httpx.Response:
         raise httpx.ConnectError("refused")
@@ -143,7 +204,8 @@ def test_unreachable_upstream_gives_502_without_the_request_text() -> None:
 @pytest.mark.parametrize(
     "extra, messages",
     [
-        ({"stream": True}, USER_HI),
+        ({"stream": "true"}, USER_HI),
+        ({"stream_options": {"include_usage": True}}, USER_HI),
         ({"temperature": {"x": NAME}}, USER_HI),
         ({"n": True}, USER_HI),
         ({"stop": [NAME, 5]}, USER_HI),
