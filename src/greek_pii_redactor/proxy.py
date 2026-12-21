@@ -3,8 +3,8 @@
 Only chat completions with text messages are supported. A request is forwarded only if it passes
 an allowlist, otherwise it gets a 400 and is never forwarded:
 - top-level fields: ALLOWED_FIELDS, with the types the OpenAI API documents (numbers, integers,
-  a string `model`, a string or list of strings `stop`, a boolean `stream`). null is accepted for
-  any optional field and forwarded.
+  a string `model`, a string or list of strings `stop`, a boolean `stream`, `stream_options` with
+  only the booleans in STREAM_OPTIONS). null is accepted for any optional field and forwarded.
 - every message has just a role and a content; a content is a string or a list of parts that have
   just a type "text" and a text.
 Fields such as `user`, `metadata`, `prediction` or a message's `name` and `tool_calls` can carry
@@ -60,9 +60,11 @@ ALLOWED_FIELDS = (
     "presence_penalty",
     "frequency_penalty",
     "stream",
+    "stream_options",
 )
 NUMBER_FIELDS = ("temperature", "top_p", "presence_penalty", "frequency_penalty")
 INTEGER_FIELDS = ("max_tokens", "max_completion_tokens", "seed", "n")
+STREAM_OPTIONS = ("include_usage", "include_obfuscation")
 ALLOWED_ROLES = ("system", "developer", "user", "assistant")
 ALLOWED_MESSAGE_KEYS = ("role", "content")
 ALLOWED_PART_KEYS = ("type", "text")
@@ -88,6 +90,15 @@ def check_fields(body: dict) -> None:
         if field == "stream":
             if not isinstance(value, bool):
                 raise ValueError("field 'stream' must be true or false")
+        elif field == "stream_options":
+            if not isinstance(value, dict) or not all(
+                option in STREAM_OPTIONS and isinstance(setting, bool)
+                for option, setting in value.items()
+            ):
+                raise ValueError(
+                    f"field 'stream_options' can only have {' and '.join(STREAM_OPTIONS)}, "
+                    "each true or false"
+                )
         elif field in NUMBER_FIELDS:
             if isinstance(value, bool) or not isinstance(value, int | float):
                 raise ValueError(f"field '{field}' must be a number")
