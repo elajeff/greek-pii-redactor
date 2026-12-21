@@ -14,7 +14,8 @@ It listens on `http://127.0.0.1:8080/v1` and passes the `Authorization` header o
 What it refuses with a 400, without forwarding anything:
 
 - tools and function calls
-- any request field outside `model`, `messages`, `temperature`, `top_p`, `max_tokens`, `max_completion_tokens`, `seed`, `stop`, `n`, `presence_penalty`, `frequency_penalty` and `stream` (so `stream_options` too), or one of these with the wrong type
+- any request field outside `model`, `messages`, `temperature`, `top_p`, `max_tokens`, `max_completion_tokens`, `seed`, `stop`, `n`, `presence_penalty`, `frequency_penalty`, `stream` and `stream_options`, or one of these with the wrong type
+- anything in `stream_options` other than `include_usage` and `include_obfuscation`, each true or false
 - message keys other than `role` and `content`, a role other than `system`, `developer`, `user` and `assistant`, a `content` that is null, and parts other than `{"type": "text", "text": ...}`
 - a message that already contains a placeholder
 

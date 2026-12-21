@@ -151,6 +151,7 @@ def event(index: int, content: str, finish_reason: str | None = None) -> bytes:
 
 
 def test_streamed_reply_is_restored() -> None:
+    usage = b'data: {"choices": [], "usage": {"total_tokens": 9}}'
     stream = b"".join(
         [
             event(0, "Ο [PER"),
@@ -158,23 +159,30 @@ def test_streamed_reply_is_restored() -> None:
             event(0, "SON_1] ήρθε, ο PERSON"),
             event(1, "M_1", "stop"),
             event(0, "_1", "stop"),
+            usage + b"\n\n",
             b"data: [DONE]\n\n",
         ]
     )
     # Cut inside an event, so a read holds one event and part of the next.
     transport, received = stream_of([stream[:90], stream[90:]])
-    request = {"stream": True, "n": 2, "messages": [{"role": "user", "content": MESSAGE}]}
+    request = {
+        "stream": True,
+        "stream_options": {"include_usage": True, "include_obfuscation": False},
+        "n": 2,
+        "messages": [{"role": "user", "content": MESSAGE}],
+    }
     with proxy_to(transport) as proxy:
         response = proxy.post("/v1/chat/completions", json=request)
     assert response.headers["content-type"].startswith("text/event-stream")
-    *events, done, end = response.text.split("\n\n")
+    *events, last_chunk, done, end = response.text.split("\n\n")
     texts = ["", ""]
     for line in events:
         choice = json.loads(line.removeprefix("data: "))["choices"][0]
         texts[choice["index"]] += choice["delta"]["content"]
     assert texts == [f"Ο {NAME} ήρθε, ο {NAME}", f"ΑΦΜ {AFM}"]
-    assert (done, end) == ("data: [DONE]", "")
+    assert (last_chunk, done, end) == (usage.decode(), "data: [DONE]", "")
     assert received[0]["stream"] is True
+    assert received[0]["stream_options"] == request["stream_options"]
     assert received[0]["messages"][0]["content"] == "Ο [PERSON_1], ΑΦΜ [AFM_1], email [EMAIL_1]."
 
 
@@ -205,7 +213,9 @@ def test_unreachable_upstream_gives_502_without_the_request_text() -> None:
     "extra, messages",
     [
         ({"stream": "true"}, USER_HI),
-        ({"stream_options": {"include_usage": True}}, USER_HI),
+        ({"stream_options": {"include_usage": NAME}}, USER_HI),
+        ({"stream_options": {"note": True}}, USER_HI),
+        ({"stream_options": [NAME]}, USER_HI),
         ({"temperature": {"x": NAME}}, USER_HI),
         ({"n": True}, USER_HI),
         ({"stop": [NAME, 5]}, USER_HI),
