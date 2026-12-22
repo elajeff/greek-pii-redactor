@@ -52,7 +52,6 @@ from greek_pii_redactor.tagger import (
     BEGIN,
     INSIDE,
     LABELS,
-    MAX_LENGTH,
     ONNX_FILE,
     OUTSIDE,
     decode_spans,
@@ -63,6 +62,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent / "eval"))
 from records import (
     ELNER_VALIDATION,
     FOLDS,
+    MAX_LENGTH,
     WIKIANN_VALIDATION,
     load_records,
     person_spans,

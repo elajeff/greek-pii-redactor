@@ -10,6 +10,9 @@ from greek_pii_redactor.rules import Span
 
 SAMPLE_SIZE = 2000  # keeps the Presidio runs short; the synthetic file is already this size
 SAMPLE_SEED = 7
+# Training cuts each sentence here. 99% of WikiANN el train sentences are 60 tokens or fewer, so
+# 128 leaves room for longer ones.
+MAX_LENGTH = 128
 MODEL_DIR_HELP = "weights directory from hf download elajeff/greek-pii-redactor-ner"
 FOLDS = 5  # a model trained on the other four fifths still sees 80% of the data
 FOLD_SEED = 0  # fixed, so a record lands in the same fold in every run
