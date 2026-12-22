@@ -12,11 +12,14 @@ system on them.
 {"id": "NN", "done": true, "spans": [[start, end, kind, surface], ...]} with offsets in code
 points and kind one of name, afm, amka, iban, phone, email. The surface text is optional, so
 eval/diavgeia_set.json (spans without text, no "done") works too; download its documents with
-eval/download_diavgeia.py. Without --model-dir only the rules run, so no names are hidden.
---presidio hides what Presidio finds instead of our rules and tagger.
+eval/download_diavgeia.py. Without --model-dir, --ollama-model or --presidio only the rules run, so
+no names are hidden. --ollama-model asks a local Ollama model for the names with evaluate.py's
+instruction, one request per document, and needs evaluate.py's setup. --presidio hides what
+Presidio finds instead of our rules and tagger.
 
 Run:
     python eval/score_diavgeia.py --docs <folder> --labels <file> --model-dir <weights dir>
+    python eval/score_diavgeia.py --docs <folder> --labels <file> --ollama-model qwen3:4b-instruct
     python eval/score_diavgeia.py --docs <folder> --labels <file> --presidio
 """
 
@@ -27,10 +30,14 @@ from collections.abc import Callable
 from pathlib import Path
 
 from leaks import hidden_characters, leak_outcome
+from ollama_chat import ask_model
 from records import MODEL_DIR_HELP, require_model_dir
 
 from greek_pii_redactor.redact import KINDS, same_person, spans_to_hide
 from greek_pii_redactor.rules import Span
+
+# The longest of the 50 documents takes 16,105 prompt tokens with the instruction.
+LLM_CONTEXT_TOKENS = 40960
 
 GOLD_KINDS = ("name", "afm", "amka", "iban", "phone", "email")
 
@@ -103,7 +110,9 @@ def main() -> None:
     parser.add_argument("--labels", type=Path, required=True)
     which = parser.add_mutually_exclusive_group()
     which.add_argument("--model-dir", type=Path, help=MODEL_DIR_HELP)
+    which.add_argument("--ollama-model", help="LLM as the name detector, e.g. qwen3:4b-instruct")
     which.add_argument("--presidio", action="store_true", help="score Presidio instead")
+    parser.add_argument("--ollama-url", default="http://localhost:11434")
     args = parser.parse_args()
     if args.model_dir:
         require_model_dir(args.model_dir)
@@ -117,16 +126,32 @@ def main() -> None:
         names = "Presidio + spaCy el"
     else:
         detect_names = None
+        names = args.model_dir or "none, rules only"
         if args.model_dir:
             # Imported here so the rules-only run works without torch and transformers installed.
             from greek_pii_redactor.tagger import load_tagger
 
             detect_names = load_tagger(args.model_dir)
+        elif args.ollama_model:
+            # evaluate.py imports Presidio, as above.
+            from evaluate import LLM_SEED, NAME_INSTRUCTION, persons_in_reply
+
+            names = f"{args.ollama_model} (Ollama), seed {LLM_SEED}"
+
+            def detect_names(text: str) -> list[Span]:
+                reply = ask_model(
+                    args.ollama_url,
+                    args.ollama_model,
+                    LLM_SEED,
+                    NAME_INSTRUCTION,
+                    text,
+                    LLM_CONTEXT_TOKENS,
+                )
+                return persons_in_reply(reply, text)[0]
 
         def hide(text: str) -> list[Span]:
             return spans_to_hide(text, detect_names)
 
-        names = args.model_dir or "none, rules only"
     mentions, people, outside_gold = score(documents, hide)
 
     print(f"Names: {names}")

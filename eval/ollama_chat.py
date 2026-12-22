@@ -8,7 +8,19 @@ import urllib.request
 REQUEST_TIMEOUT_SECONDS = 120
 
 
-def ask_model(url: str, model: str, seed: int, instruction: str, message: str) -> str:
+def ask_model(
+    url: str,
+    model: str,
+    seed: int,
+    instruction: str,
+    message: str,
+    context_tokens: int | None = None,
+) -> str:
+    """context_tokens is Ollama's num_ctx; without it Ollama uses its default (4096 on my machine)
+    and refuses a longer request."""
+    options = {"temperature": 0, "seed": seed}
+    if context_tokens:
+        options["num_ctx"] = context_tokens
     body = json.dumps(
         {
             "model": model,
@@ -18,7 +30,7 @@ def ask_model(url: str, model: str, seed: int, instruction: str, message: str) -
             ],
             "stream": False,
             "think": False,
-            "options": {"temperature": 0, "seed": seed},
+            "options": options,
         }
     ).encode()
     request = urllib.request.Request(

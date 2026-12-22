@@ -8,15 +8,15 @@ Built with Python 3.13, PyTorch and Hugging Face Transformers (a fine-tuned XLM-
 
 ## How it compares
 
-I compared the name detection with Presidio (using its Greek spaCy model) and with a local LLM, qwen3:4b-instruct run through Ollama and asked to list the names in each sentence. The tagger never trained on either of these two sets:
+I compared the name detection with Presidio (using its Greek spaCy model) and with a local LLM, qwen3:4b-instruct run through Ollama and asked to list the names in each sentence or document. The tagger never trained on either of these two sets:
 
 | Names found, unseen text | Universal NER (509 names) | Diavgeia (342 names) | Both (851 names) | Wrong hits |
 | --- | --- | --- | --- | --- |
 | greek-pii-redactor | 467 (92%) | 311 (91%) | **778 (91%)** | 76 |
 | Presidio | 372 (73%) | 163 (48%) | 535 (63%) | 243 |
-| qwen3:4b-instruct | 371 (73%) | not run | | 245 on Universal NER |
+| qwen3:4b-instruct | 371 (73%) | 216 (63%) | 587 (69%) | 254 |
 
-Universal NER is sentences from the Universal Dependencies Greek treebank, scored by exact span (`eval/evaluate.py`). Diavgeia is 50 government decisions I labelled by hand: payments, hirings, contracts and licences. A name counts as found when every letter of it is hidden (`eval/score_diavgeia.py`), so that column is looser than the first. A wrong hit is a hidden span that isn't a labelled name. The documents are downloaded by `eval/download_diavgeia.py`, and the labels are stored as offsets in `eval/diavgeia_set.json`. Both sets are small. Many of the Diavgeia names are in capitals, and Presidio misses most of those.
+Universal NER is sentences from the Universal Dependencies Greek treebank, scored by exact span (`eval/evaluate.py`). Diavgeia is 50 government decisions I labelled by hand: payments, hirings, contracts and licences. A name counts as found when every letter of it is hidden (`eval/score_diavgeia.py`), so that column is looser than the first. A wrong hit is a hidden span that isn't a labelled name. The documents are downloaded by `eval/download_diavgeia.py`, and the labels are stored as offsets in `eval/diavgeia_set.json`. Both sets are small. Many of the Diavgeia names are in capitals, and Presidio misses most of those. Of the wrong hits, 34 are on Diavgeia for greek-pii-redactor, 111 for Presidio and only 9 for qwen.
 
 On Diavgeia the same run also covers the IDs. Presidio has no Greek ΑΦΜ or ΑΜΚΑ recognizer in my setup, so its zeros there come from the setup, not from a weak recognizer.
 

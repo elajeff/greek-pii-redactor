@@ -59,23 +59,24 @@ The script scores the same sentences again with all their text lowercased and th
 .\.venv\Scripts\python.exe eval/download_diavgeia.py --out data/diavgeia
 .\.venv\Scripts\python.exe eval/score_diavgeia.py --docs data/diavgeia/txt --labels eval/diavgeia_set.json --model-dir C:\Users\you\weights\xlmr-person
 .\.venv\Scripts\python.exe eval/score_diavgeia.py --docs data/diavgeia/txt --labels eval/diavgeia_set.json --presidio
+.\.venv\Scripts\python.exe eval/score_diavgeia.py --docs data/diavgeia/txt --labels eval/diavgeia_set.json --ollama-model qwen3:4b-instruct
 .\.venv\Scripts\python.exe eval/score_diavgeia.py --docs data/diavgeia/txt --labels eval/diavgeia_set.json
 ```
 
-The script scores by the letters and digits of each labelled span, as in the leak counts below: hidden if all of them are redacted, partial if some are, full if none. A name in the table counts as found when it is hidden. Without `--model-dir` and `--presidio` only the rules run. The 8-bit column is the same command with the folder of the ONNX copy described below. Hidden / partial / full per mention:
+The script scores by the letters and digits of each labelled span, as in the leak counts below: hidden if all of them are redacted, partial if some are, full if none. A name in the table counts as found when it is hidden. Without `--model-dir`, `--presidio` and `--ollama-model` only the rules run. The LLM gets each document whole, with the same instruction as in `eval/evaluate.py`, and I ran it once (8 minutes on the GPU). The 8-bit column is the `--model-dir` command with the folder of the ONNX copy described below. Hidden / partial / full per mention:
 
-| | Gold | Rules only | Presidio + spaCy el | XLM-R tagger + rules | Tagger as 8-bit ONNX + rules |
-| --- | --- | --- | --- | --- | --- |
-| Names | 342 | 0 / 0 / 342 | 163 / 20 / 159 | 311 / 8 / 23 | 306 / 8 / 28 |
-| ΑΦΜ | 42 | 40 / 2 / 0 | 0 / 0 / 42 | 40 / 2 / 0 | 40 / 2 / 0 |
-| ΑΜΚΑ | 3 | 3 / 0 / 0 | 0 / 0 / 3 | 3 / 0 / 0 | 3 / 0 / 0 |
-| IBAN | 3 | 3 / 0 / 0 | 3 / 0 / 0 | 3 / 0 / 0 | 3 / 0 / 0 |
-| Phone | 41 | 36 / 1 / 4 | 38 / 0 / 3 | 36 / 1 / 4 | 36 / 1 / 4 |
-| Email | 14 | 14 / 0 / 0 | 14 / 0 / 0 | 14 / 0 / 0 | 14 / 0 / 0 |
+| | Gold | Rules only | Presidio + spaCy el | qwen3:4b-instruct + rules | XLM-R tagger + rules | Tagger as 8-bit ONNX + rules |
+| --- | --- | --- | --- | --- | --- | --- |
+| Names | 342 | 0 / 0 / 342 | 163 / 20 / 159 | 216 / 13 / 113 | 311 / 8 / 23 | 306 / 8 / 28 |
+| ΑΦΜ | 42 | 40 / 2 / 0 | 0 / 0 / 42 | 40 / 2 / 0 | 40 / 2 / 0 | 40 / 2 / 0 |
+| ΑΜΚΑ | 3 | 3 / 0 / 0 | 0 / 0 / 3 | 3 / 0 / 0 | 3 / 0 / 0 | 3 / 0 / 0 |
+| IBAN | 3 | 3 / 0 / 0 | 3 / 0 / 0 | 3 / 0 / 0 | 3 / 0 / 0 | 3 / 0 / 0 |
+| Phone | 41 | 36 / 1 / 4 | 38 / 0 / 3 | 36 / 1 / 4 | 36 / 1 / 4 | 36 / 1 / 4 |
+| Email | 14 | 14 / 0 / 0 | 14 / 0 / 0 | 14 / 0 / 0 | 14 / 0 / 0 | 14 / 0 / 0 |
 
-Per person, 24 of the 240 people leak some part of a name with the tagger (0.100), 26 with its 8-bit copy (0.108), 138 with Presidio (0.575) and all 240 with the rules only. The score counts a lone surname and the full name from the same document as two people. Presidio runs with no recognizer for ΑΦΜ or ΑΜΚΑ, so its zeros there come from the setup.
+Per person, 24 of the 240 people leak some part of a name with the tagger (0.100), 26 with its 8-bit copy (0.108), 138 with Presidio (0.575), 104 with the LLM (0.433) and all 240 with the rules only. The score counts a lone surname and the full name from the same document as two people. Presidio runs with no recognizer for ΑΦΜ or ΑΜΚΑ, so its zeros there come from the setup.
 
-The score also counts what gets hidden outside every labelled span. The tagger hides 34 names that aren't, its 8-bit copy 36 and Presidio 111; the rules hide 6 phone numbers that aren't and Presidio 13. The tagger's 34 are mostly words on payment forms (ΤΑΜΙΑΣ, ΛΑΒΩΝ), place names and company names, and the rules' 6 are five budget codes that start with 212, like an Athens landline, and one reference number. The rules hid 24 until I limited landlines to real area codes, which I did after seeing these documents, so the 6 isn't a result on unseen text. The phone row in the table came out the same before and after. 50 documents is a small set.
+The score also counts what gets hidden outside every labelled span. The tagger hides 34 names that aren't, its 8-bit copy 36, Presidio 111 and the LLM 9; the rules hide 6 phone numbers that aren't and Presidio 13. The tagger's 34 are mostly words on payment forms (ΤΑΜΙΑΣ, ΛΑΒΩΝ), place names and company names, and the rules' 6 are five budget codes that start with 212, like an Athens landline, and one reference number. The rules hid 24 until I limited landlines to real area codes, which I did after seeing these documents, so the 6 isn't a result on unseen text. The phone row in the table came out the same before and after. 50 documents is a small set.
 
 Most decisions are longer than the 512 tokens the tagger can read at once, so it reads them in windows that share 128 tokens, and a token in two windows gets its label from the average of both. It used to read 128 tokens at a time and hide a word if any window took it for a name, which gave 309 / 13 / 20 on the names here and 38 wrongly hidden ones. I picked the new window sizes on other decisions, not on these 50.
 
