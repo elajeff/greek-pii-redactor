@@ -12,11 +12,11 @@ I compared the name detection with Presidio (using its Greek spaCy model) and wi
 
 | Names found, unseen text | Universal NER (509 names) | Diavgeia (342 names) | Both (851 names) | Wrong hits |
 | --- | --- | --- | --- | --- |
-| greek-pii-redactor | 467 (92%) | 309 (90%) | **776 (91%)** | 79 |
+| greek-pii-redactor | 467 (92%) | 311 (91%) | **778 (91%)** | 76 |
 | Presidio | 372 (73%) | 163 (48%) | 535 (63%) | 243 |
 | qwen3:4b-instruct | 371 (73%) | not run | | 245 on Universal NER |
 
-Universal NER is sentences from the Universal Dependencies Greek treebank, scored by exact span (`eval/evaluate.py`). Diavgeia is 50 government decisions I labelled by hand: payments, hirings, contracts and licences. A name counts as found when every letter of it is hidden (`eval/score_diavgeia.py`), so that column is looser than the first. A wrong hit is a hidden span that isn't a labelled name. The documents are downloaded by `eval/download_diavgeia.py`, and the labels are stored as offsets in `eval/diavgeia_set.json`. Both sets are small.
+Universal NER is sentences from the Universal Dependencies Greek treebank, scored by exact span (`eval/evaluate.py`). Diavgeia is 50 government decisions I labelled by hand: payments, hirings, contracts and licences. A name counts as found when every letter of it is hidden (`eval/score_diavgeia.py`), so that column is looser than the first. A wrong hit is a hidden span that isn't a labelled name. The documents are downloaded by `eval/download_diavgeia.py`, and the labels are stored as offsets in `eval/diavgeia_set.json`. Both sets are small. Many of the Diavgeia names are in capitals, and Presidio misses most of those.
 
 On Diavgeia the same run also covers the IDs. Presidio has no Greek ΑΦΜ or ΑΜΚΑ recognizer in my setup, so its zeros there come from the setup, not from a weak recognizer.
 
@@ -42,7 +42,7 @@ The WikiANN and elNER test sets, 2000 sentences each with 1906 names between the
 
 ### Speed
 
-For the 2000 WikiANN sentences greek-pii-redactor takes 16 seconds on my RTX 5070, about twice Presidio's 7, against the LLM's 71 minutes. Without a GPU it's the slow part: about 3 minutes. The times are averages of three runs, except the LLM, which I ran once. The tagger also comes as 8-bit ONNX, which on the CPU was 5.9 to 6.0 times faster than PyTorch. It finds slightly fewer names on Universal NER: 458 against 467, and 457 against 464 with that text lowercased. On WikiANN it finds 5 more, with 6 fewer wrong hits. Precision and recall for each dataset, and the commands, are in [docs/evaluation.md](https://github.com/elajeff/greek-pii-redactor/blob/main/docs/evaluation.md).
+For the 2000 WikiANN sentences greek-pii-redactor takes 17 seconds on my RTX 5070, against Presidio's 7 and the LLM's 71 minutes. Without a GPU it's the slow part: about 3 minutes. The times are averages of three runs, except the LLM, which I ran once. The tagger also comes as 8-bit ONNX, which on the CPU was about 6 times faster than PyTorch. It finds slightly fewer names on the unseen text: 457 against 467 on Universal NER and 306 against 311 on Diavgeia. On WikiANN it finds 5 more, with 6 fewer wrong hits. Precision and recall for each dataset, and the commands, are in [docs/evaluation.md](https://github.com/elajeff/greek-pii-redactor/blob/main/docs/evaluation.md).
 
 ## What it does
 
@@ -109,7 +109,7 @@ From the repository root:
 
 ## Limitations
 
-This is a learning project, not a tested privacy tool. Only names and the five ID kinds are replaced: addresses, ID card numbers, dates of birth and the names the tagger misses go to the upstream as they are. Names in capitals or in lowercase have only been tested as copies of the Universal NER and synthetic sentences, not as text people wrote that way, and in capitals more of them leak than as written. The LLM can rewrite a placeholder. Restore also takes one without brackets (`ΑΦΜ: AFM_1`), but any other change, such as `afm_1` or `AFM 1`, leaves the placeholder in the reply instead of the value. Restore can put a name in the wrong Greek case, and the known cases are listed in [docs/restore.md](https://github.com/elajeff/greek-pii-redactor/blob/main/docs/restore.md#known-limits). The proxy doesn't take tools, and training the tagger needs a CUDA GPU.
+This is a learning project, not a tested privacy tool. Only names and the five ID kinds are replaced: addresses, ID card numbers, dates of birth and the names the tagger misses go to the upstream as they are. Names in lowercase have only been tested on copies of the Universal NER and synthetic sentences, not on text people wrote that way, and names in capitals leak more often than others. The tagger also hides some ordinary words as names, mostly on forms, such as ΤΑΜΙΑΣ (cashier). The LLM can rewrite a placeholder. Restore also takes one without brackets (`ΑΦΜ: AFM_1`), but any other change, such as `afm_1` or `AFM 1`, leaves the placeholder in the reply instead of the value. Restore can put a name in the wrong Greek case, and the known cases are listed in [docs/restore.md](https://github.com/elajeff/greek-pii-redactor/blob/main/docs/restore.md#known-limits). The proxy doesn't take tools, and training the tagger needs a CUDA GPU.
 
 ## License
 

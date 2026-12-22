@@ -26,6 +26,7 @@ from pathlib import Path
 import torch
 from records import (
     FOLDS,
+    MAX_LENGTH,
     SAMPLE_SIZE,
     SYNTHETIC_TEST,
     WIKIANN_TEST,
@@ -39,7 +40,7 @@ from records import (
 from transformers import AutoModelForTokenClassification, AutoTokenizer
 
 from greek_pii_redactor.rules import Span
-from greek_pii_redactor.tagger import MAX_LENGTH, decode_spans
+from greek_pii_redactor.tagger import decode_spans
 
 TRAIN_FLAG_SAMPLE = 50  # there are hundreds of train flags, too many to read by hand
 TRAIN_SAMPLE_SEED = 11

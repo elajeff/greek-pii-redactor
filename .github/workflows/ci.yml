@@ -27,7 +27,8 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
           cache: pip
-      # The tests need neither torch nor the tagger weights, so the dev extra is enough.
+      # No test needs torch or the tagger weights. The window tests need transformers and skip
+      # here; the tagger job runs them.
       - run: python -m pip install -e ".[dev]"
       - run: python -m ruff check .
       - run: python -m pytest -q
@@ -71,6 +72,10 @@ jobs:
           EOF
           echo 'Ο Νίκος Παπαδόπουλος ήρθε.' > torch.txt
           greek-pii-redactor redact torch.txt --model-dir tagger-random
+      - name: Test how long texts are tagged
+        run: |
+          python -m pip install pytest==9.2.0
+          python -m pytest -q tests/test_tagger.py
 
   package:
     name: Build and check the package

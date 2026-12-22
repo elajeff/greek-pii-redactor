@@ -7,6 +7,7 @@ torch. torch and onnxruntime are imported where they are used: an install may ha
 from collections.abc import Callable
 from pathlib import Path
 
+import numpy as np
 from transformers import (
     AutoModelForTokenClassification,
     AutoTokenizer,
@@ -19,14 +20,15 @@ from greek_pii_redactor.rules import Span, whole_words
 
 LABELS = ("O", "B-PERSON", "I-PERSON")
 OUTSIDE, BEGIN, INSIDE = range(len(LABELS))
-# 99% of WikiANN el train sentences are 60 tokens or fewer; 128 leaves room for longer ones.
-MAX_LENGTH = 128
-# A longer text is cut into windows that share this many tokens, so a name cut at the edge of one
-# window is whole in the next. Truncating instead would silently drop the names after the cut.
-WINDOW_OVERLAP = 32
+# The longest input xlm-roberta takes, special tokens included.
+WINDOW_LENGTH = 512
+# A longer text is cut into windows that share this many tokens, so a token near the edge of one
+# window has more text around it in the next. Truncating instead would silently drop the names
+# after the cut.
+WINDOW_OVERLAP = 128
 # A long text has many windows; running them all at once ran out of 12 GB on a 1 MB text.
-# 64 windows of 128 tokens add about 0.4 GB to xlm-roberta-large's 2.2 GB.
-WINDOW_BATCH_SIZE = 64
+# 16 windows of 512 tokens add about 0.4 GB to xlm-roberta-large's 2.2 GB.
+WINDOW_BATCH_SIZE = 16
 
 
 def decode_spans(offsets: list[tuple[int, int]], labels: list[int]) -> list[Span]:
@@ -54,13 +56,14 @@ def decode_spans(offsets: list[tuple[int, int]], labels: list[int]) -> list[Span
 def tag_windows(
     tokenizer: PreTrainedTokenizerFast,
     texts: list[str],
-    label_windows: Callable[[dict], list[list[int]]],
+    score_windows: Callable[[dict], np.ndarray],
 ) -> list[list[Span]]:
-    """label_windows takes a batch of tokenized windows and returns a label for each token."""
+    """score_windows takes a batch of tokenized windows and returns their logits, shaped (windows,
+    tokens, labels). A token in two windows gets one label, from both windows' probabilities."""
     encoded = tokenizer(
         texts,
         truncation=True,
-        max_length=MAX_LENGTH,
+        max_length=WINDOW_LENGTH,
         stride=WINDOW_OVERLAP,
         return_overflowing_tokens=True,
         return_offsets_mapping=True,
@@ -69,22 +72,33 @@ def tag_windows(
     )
     offsets = encoded.pop("offset_mapping").tolist()
     text_indices = encoded.pop("overflow_to_sample_mapping").tolist()
-    labels: list[list[int]] = []
+    # Per text, each token's character offsets and its probabilities summed over the windows.
+    token_sums: list[dict[tuple[int, int], np.ndarray]] = [{} for _ in texts]
     for first in range(0, len(text_indices), WINDOW_BATCH_SIZE):
         window_slice = slice(first, first + WINDOW_BATCH_SIZE)
         # numpy 1 makes int32 arrays on Windows, and the ONNX model only takes int64.
         batch = {name: array[window_slice].astype("int64") for name, array in encoded.items()}
-        labels += label_windows(batch)
+        logits = score_windows(batch)
+        # Softmax. Taking the max off first keeps exp from overflowing.
+        exponentials = np.exp(logits - logits.max(axis=-1, keepdims=True))
+        probabilities = exponentials / exponentials.sum(axis=-1, keepdims=True)
+        for text_index, window_offsets, window_probabilities in zip(
+            text_indices[window_slice], offsets[window_slice], probabilities, strict=True
+        ):
+            sums = token_sums[text_index]
+            for (start, end), token_probabilities in zip(
+                window_offsets, window_probabilities, strict=True
+            ):
+                if start != end:  # not a special or padding token
+                    sums[start, end] = sums.get((start, end), 0) + token_probabilities
 
-    found: list[list[Span]] = [[] for _ in texts]
-    for text_index, window_offsets, window_labels in zip(
-        text_indices, offsets, labels, strict=True
-    ):
-        found[text_index] += decode_spans(window_offsets, window_labels)
-
-    # Labels are per token, so a span can stop inside a word. The merge also joins a name seen in
-    # two windows, or cut in one and whole in the other.
-    return [whole_words(text, spans) for text, spans in zip(texts, found, strict=True)]
+    found = []
+    for text, sums in zip(texts, token_sums, strict=True):
+        # The largest sum is also the largest mean.
+        labels = [int(summed.argmax()) for summed in sums.values()]
+        # Labels are per token, so a span can stop inside a word.
+        found.append(whole_words(text, decode_spans(list(sums), labels)))
+    return found
 
 
 def tag_texts(
@@ -92,12 +106,12 @@ def tag_texts(
 ) -> list[list[Span]]:
     import torch
 
-    def label_windows(batch: dict) -> list[list[int]]:
+    def score_windows(batch: dict) -> np.ndarray:
         tensors = {name: torch.from_numpy(array).to(model.device) for name, array in batch.items()}
         with torch.no_grad():
-            return model(**tensors).logits.argmax(dim=-1).tolist()
+            return model(**tensors).logits.cpu().numpy()
 
-    return tag_windows(tokenizer, texts, label_windows)
+    return tag_windows(tokenizer, texts, score_windows)
 
 
 def load_onnx_tagger(
@@ -107,12 +121,12 @@ def load_onnx_tagger(
 
     session = InferenceSession(onnx_path, providers=["CPUExecutionProvider"])
 
-    def label_windows(batch: dict) -> list[list[int]]:
+    def score_windows(batch: dict) -> np.ndarray:
         (logits,) = session.run(None, batch)
-        return logits.argmax(axis=-1).tolist()
+        return logits
 
     def tag(text: str) -> list[Span]:
-        return tag_windows(tokenizer, [text], label_windows)[0]
+        return tag_windows(tokenizer, [text], score_windows)[0]
 
     return tag
 
