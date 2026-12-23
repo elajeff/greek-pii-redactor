@@ -223,7 +223,7 @@ The tagger gave the same counts on the GPU and on the CPU, and so did the rules 
 
 ## Test data and licences
 
-`eval/make_synthetic.py` writes invented Greek and English sentences with labelled names and IDs, about three quarters of them Greek. Landlines get the area code of one of 15 Greek cities and towns from the EETT numbering plan. The same seed gives the same file, and train and test use different names and sentence templates. `eval/download_ner.py` downloads real Greek text with person labels into `data/`, and `eval/download_names.py` the Wiktionary case tables of Greek names. Nothing from these datasets is stored in the repo, and the weights are on Hugging Face, not in the repo.
+`eval/make_synthetic.py` writes invented Greek and English sentences with labelled names and IDs, about three quarters of them Greek. Landlines get the area code of one of 15 Greek cities and towns from the EETT numbering plan. The same seed gives the same file, and train and test use different names and sentence templates. `eval/download_ner.py` downloads real Greek text with person, place and organisation labels into `data/`, and `eval/download_names.py` the Wiktionary case tables of Greek names. Nothing from these datasets is stored in the repo, and the weights are on Hugging Face, not in the repo.
 
 | Data or model | Used for | Licence on its own page |
 | --- | --- | --- |

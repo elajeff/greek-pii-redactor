@@ -1,10 +1,11 @@
 """Picks WikiANN PERSON labels a model doubts, for a hand check (confident learning).
 
 A gold name is flagged when a model that did not train on the sentence gives its tokens a
-probability of O at least as high as it gives O tokens on average. A name the model finds that has
-no gold label is flagged when its name score is at least the average name score of gold names.
-Random test sentences and synthetic ones go in the output too, so the noise rate is not only
-measured on the picked sentences.
+probability of not being a name at least as high as it gives tokens outside names on average. The
+name score is P(B-PERSON) + P(I-PERSON). A name the model finds that has no gold label is flagged
+when its name score is at least the average name score of gold names. Random test sentences and
+synthetic ones go in the output too, so the noise rate is not only measured on the picked
+sentences.
 
 Test sentences are scored by the models in --test-model-dir (trained on all of WikiANN train),
 train sentences by the --fold-model-dir model that left their fold out (train/train_tagger.py
@@ -40,7 +41,7 @@ from records import (
 from transformers import AutoModelForTokenClassification, AutoTokenizer
 
 from greek_pii_redactor.rules import Span
-from greek_pii_redactor.tagger import decode_spans
+from greek_pii_redactor.tagger import LABELS, OUTSIDE, decode_spans
 
 TRAIN_FLAG_SAMPLE = 50  # there are hundreds of train flags, too many to read by hand
 TRAIN_SAMPLE_SEED = 11
@@ -57,14 +58,14 @@ UNLABELLED_NAME = "unlabelled_name"
 @dataclass
 class Scored:
     offsets: list[tuple[int, int]]
-    probs: list[list[float]]  # per token: P(O), P(B-PERSON), P(I-PERSON)
+    probs: list[list[float]]  # per token, one per label of the model; the first three are LABELS
 
 
 @dataclass
 class Flag:
     kind: str
     span: Span
-    score: float  # P(O) of a gold name, name score of an unlabelled one
+    score: float  # P(not a name) of a gold name, name score of an unlabelled one
     threshold: float
 
 
@@ -129,10 +130,16 @@ def read_fold_dirs(model_dirs: list[Path]) -> dict[int, Path]:
     return fold_dirs
 
 
+def not_name_probability(probs: list[float]) -> float:
+    """P(O), plus the place and organisation labels of a model that has them."""
+    return probs[OUTSIDE] + sum(probs[len(LABELS) :])
+
+
 def name_score(sentence: Scored, span: Span) -> float | None:
-    """Mean of 1 - P(O) over the tokens the span overlaps; None if the length cut removed them."""
+    """Mean name probability of the tokens the span overlaps; None if the length cut removed
+    them."""
     scores = [
-        1 - probs[0]
+        1 - not_name_probability(probs)
         for (start, end), probs in zip(sentence.offsets, sentence.probs, strict=True)
         if start != end and start < span.end and span.start < end
     ]
@@ -140,12 +147,13 @@ def name_score(sentence: Scored, span: Span) -> float | None:
 
 
 def thresholds(scored: list[Scored], gold: list[set[Span]]) -> tuple[float, float]:
-    """(t_O, t_name): the mean P(O) outside every gold span, the mean name score of gold spans."""
+    """(t_O, t_name): the mean P(not a name) outside every gold span, the mean name score of gold
+    spans."""
     outside = []
     name_scores = []
     for sentence, spans in zip(scored, gold, strict=True):
         outside += [
-            probs[0]
+            not_name_probability(probs)
             for (start, end), probs in zip(sentence.offsets, sentence.probs, strict=True)
             if start != end and not any(start < s.end and s.start < end for s in spans)
         ]
@@ -161,10 +169,10 @@ def flags_of(
     found = []
     for span in sorted(gold):
         score = name_score(sentence, span)
-        # 1 - score is the mean P(O) of the span's tokens
+        # 1 - score is the mean P(not a name) of the span's tokens
         if score is not None and 1 - score >= outside_threshold:
             found.append(Flag(GOLD_NOT_NAME, span, 1 - score, outside_threshold))
-    labels = [max(range(3), key=probs.__getitem__) for probs in sentence.probs]
+    labels = [max(range(len(probs)), key=probs.__getitem__) for probs in sentence.probs]
     for span in decode_spans(sentence.offsets, labels):
         if any(span.start < g.end and g.start < span.end for g in gold):
             continue
@@ -177,8 +185,8 @@ def flags_of(
 def reason(flag: Flag) -> str:
     if flag.kind == GOLD_NOT_NAME:
         return (
-            f"labelled a name, but the model gives its tokens P(O) {flag.score:.3f}; "
-            f"O tokens average {flag.threshold:.3f}"
+            f"labelled a name, but the model gives its tokens P(not a name) {flag.score:.3f}; "
+            f"tokens outside names average {flag.threshold:.3f}"
         )
     return (
         f"not labelled, but the model gives it name score {flag.score:.3f}; "
