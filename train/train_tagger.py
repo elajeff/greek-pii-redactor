@@ -1,13 +1,15 @@
-"""Fine-tunes XLM-R to tag PERSON spans (labels O, B-PERSON, I-PERSON).
+"""Fine-tunes XLM-R to tag PERSON spans, along with places and organisations (labels O, B-PERSON,
+I-PERSON, B-LOC, I-LOC, B-ORG, I-ORG).
 
 Base model: FacebookAI/xlm-roberta-base unless --base-model names another, such as
 FacebookAI/xlm-roberta-large. Both are MIT licensed (stated on their Hugging Face model pages).
 Training data: WikiANN el train, elNER train (Greek news) and data/synthetic_train.jsonl. The
-synthetic ID spans (AFM, AMKA, IBAN, PHONE, EMAIL) stay label O: the rules find those. Each epoch
-gets an exact character-span F1 on WikiANN el validation and on elNER validation, and the mean of
-the two picks the epoch, so both count the same although WikiANN has about four times the
-sentences. With --without-elner, WikiANN validation alone picks it. Training stops after PATIENCE
-epochs without a gain. Needs a CUDA GPU.
+synthetic sentences don't say what is a place or organisation, so their tokens outside a name are
+only trained as "not a person". Their ID spans (AFM, AMKA, IBAN, PHONE, EMAIL) are among those: the
+rules find IDs. Each epoch gets an exact character-span F1 for names on WikiANN el validation and
+on elNER validation, and the mean of the two picks the epoch, so both count the same although
+WikiANN has about four times the sentences. With --without-elner, WikiANN validation alone picks
+it. Training stops after PATIENCE epochs without a gain. Needs a CUDA GPU.
 
 Each epoch a fresh seeded share of the training sentences (--lowercase-share, 0 turns it off) is
 lowercased with the same spans, so the tagger also sees names without capital letters.
@@ -73,6 +75,11 @@ DEFAULT_BASE_MODEL = "FacebookAI/xlm-roberta-base"
 DEFAULT_SEED = 42
 DEFAULT_LOWERCASE_SHARE = 0.25  # most sentences stay cased, like most real text
 IGNORE = -100  # label id that the loss skips (special tokens)
+# The first three are tagger.LABELS. decode_spans ends a name at any of the other four.
+TAGS = (*LABELS, "B-LOC", "I-LOC", "B-ORG", "I-ORG")
+# Label id of a token that is some label other than B-PERSON and I-PERSON, but not known which.
+NOT_PERSON = -1
+NOT_PERSON_IDS = [index for index in range(len(TAGS)) if index not in (BEGIN, INSIDE)]
 # base fits in 12 GB at this length with bf16; large spills into shared system memory unless
 # --grad-accumulation 4 splits each batch.
 BATCH_SIZE = 32
@@ -113,6 +120,30 @@ def label_tokens(offsets: list[tuple[int, int]], spans: set[Span]) -> list[int]:
     return labels
 
 
+def all_labels(offsets: list[tuple[int, int]], record: dict) -> list[int]:
+    """Labels for names, places and organisations. A name wins a token it shares with another."""
+    labels = label_tokens(offsets, person_spans(record))
+    if "places_and_organisations" not in record:
+        return [NOT_PERSON if label == OUTSIDE else label for label in labels]
+    for kind in ("LOC", "ORG"):
+        spans = {Span(*span) for span in record["places_and_organisations"] if span[2] == kind}
+        begin = TAGS.index(f"B-{kind}")
+        for index, label in enumerate(label_tokens(offsets, spans)):
+            if labels[index] == OUTSIDE and label in (BEGIN, INSIDE):
+                labels[index] = begin + label - BEGIN  # the I tag follows its B tag
+    return labels
+
+
+def token_loss(logits: torch.Tensor, labels: torch.Tensor) -> torch.Tensor:
+    """Summed over the labelled tokens. A NOT_PERSON token costs
+    -log(1 - P(B-PERSON) - P(I-PERSON))."""
+    log_probabilities = logits.float().log_softmax(-1)
+    exact = labels >= 0
+    picked = log_probabilities[exact].gather(1, labels[exact][:, None])
+    not_person = log_probabilities[labels == NOT_PERSON][:, NOT_PERSON_IDS].logsumexp(-1)
+    return -(picked.sum() + not_person.sum())
+
+
 def tokenize(tokenizer: PreTrainedTokenizerFast, records: list[dict]) -> BatchEncoding:
     """Token ids and character offsets per record, cut at MAX_LENGTH tokens."""
     return tokenizer(
@@ -126,7 +157,7 @@ def tokenize(tokenizer: PreTrainedTokenizerFast, records: list[dict]) -> BatchEn
 def encode(records: list[dict], encoded: BatchEncoding) -> list[tuple[list[int], list[int]]]:
     """(token ids, labels) per record."""
     return [
-        (ids, label_tokens(offsets, person_spans(record)))
+        (ids, all_labels(offsets, record))
         for ids, offsets, record in zip(
             encoded["input_ids"], encoded["offset_mapping"], records, strict=True
         )
@@ -298,7 +329,7 @@ def main() -> None:
     lowercased_examples = encode(lowercased_records, lowercased_encoded)
     capitals_examples = encode(capitals_records, capitals_encoded)
     model = AutoModelForTokenClassification.from_pretrained(
-        args.base_model, num_labels=len(LABELS), id2label=dict(enumerate(LABELS))
+        args.base_model, num_labels=len(TAGS), id2label=dict(enumerate(TAGS))
     ).to("cuda")
     # fused peaks lower in GPU memory than the default foreach version and runs faster.
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate, fused=True)
@@ -334,20 +365,20 @@ def main() -> None:
         batches = 0
         for first in range(0, len(epoch_examples), BATCH_SIZE):
             step_examples = epoch_examples[first : first + BATCH_SIZE]
-            # Gradients of the micro-batches add up. Each micro-batch loss is a mean over its own
-            # labelled tokens, so scaling it by its share of the step's labelled tokens gives the
-            # mean over the whole step, as one batch of 32 would.
+            # Gradients of the micro-batches add up. Dividing each micro-batch's summed loss by the
+            # step's labelled tokens gives the mean over the whole step, as one batch of 32 would.
             step_tokens = sum(tag != IGNORE for _, tags in step_examples for tag in tags)
             for micro_first in range(0, len(step_examples), micro_size):
                 batch = make_batch(
                     step_examples[micro_first : micro_first + micro_size], tokenizer.pad_token_id
                 )
-                micro_share = (batch["labels"] != IGNORE).sum().item() / step_tokens
                 batch = {name: tensor.to("cuda") for name, tensor in batch.items()}
+                labels = batch.pop("labels")
                 # bf16 is native on the RTX 5070, halves activation memory and needs no loss
                 # scaling.
                 with torch.autocast("cuda", dtype=torch.bfloat16):
-                    loss = model(**batch).loss * micro_share
+                    logits = model(**batch).logits
+                loss = token_loss(logits, labels) / step_tokens
                 loss.backward()
                 loss_sum += loss.item()
             torch.nn.utils.clip_grad_norm_(model.parameters(), MAX_GRAD_NORM)
