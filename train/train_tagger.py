@@ -11,6 +11,9 @@ on elNER validation, and the mean of the two picks the epoch, so both count the 
 WikiANN has about four times the sentences. With --without-elner, WikiANN validation alone picks
 it. Training stops after PATIENCE epochs without a gain. Needs a CUDA GPU.
 
+The weights that are scored and saved are an exponential moving average of the training weights
+over the steps. Training itself goes on from the plain weights.
+
 Each epoch a fresh seeded share of the training sentences (--lowercase-share, 0 turns it off) is
 lowercased with the same spans, so the tagger also sees names without capital letters.
 --caps-share writes another share in capitals without accents (off by default). A sentence is used
@@ -89,6 +92,10 @@ MAX_EPOCHS = 15
 PATIENCE = 2  # epochs without a validation F1 gain over the best so far before training stops
 WARMUP_FRACTION = 0.1  # the first tenth of the steps ramp the rate up, then it decays linearly
 MAX_GRAD_NORM = 1.0  # clips rare exploding gradients
+EMA_EVERY = 10  # steps between updates of the average, so most steps copy nothing to the CPU
+# After n updates the average keeps n / (n + EMA_LAG) of itself. So it leans on about the last
+# ninth of the steps so far, and the untrained weights it starts from fade fast.
+EMA_LAG = 9
 EVAL_BATCH_SIZE = 64  # no gradients are stored, so a larger batch than in training is fine
 
 
@@ -341,6 +348,9 @@ def main() -> None:
     )
 
     args.out.mkdir(parents=True, exist_ok=True)
+    # On the CPU: a second copy of xlm-roberta-large doesn't fit next to training in 12 GB.
+    average = [weight.detach().cpu() for weight in model.parameters()]
+    steps = 0
     epoch_log = []
     best_f1 = -1.0
     best_epoch = 0
@@ -386,7 +396,19 @@ def main() -> None:
             scheduler.step()
             optimizer.zero_grad()
             batches += 1
+            steps += 1
+            if steps % EMA_EVERY == 0:
+                updates = steps // EMA_EVERY
+                keep = updates / (updates + EMA_LAG)
+                for averaged, weight in zip(average, model.parameters(), strict=True):
+                    averaged.lerp_(weight.detach().cpu(), 1 - keep)
 
+        # The averaged weights go into the model to be scored and saved.
+        plain = [weight.detach().cpu() for weight in model.parameters()]
+        with torch.no_grad():
+            for weight, averaged in zip(model.parameters(), average, strict=True):
+                weight.copy_(averaged)
+        torch.cuda.empty_cache()  # the training batches' cache leaves too little for scoring
         precision, recall, f1 = score(model, tokenizer, wikiann_validation)
         epoch_numbers = {
             "epoch": epoch,
@@ -420,6 +442,9 @@ def main() -> None:
             model.save_pretrained(args.out)
             tokenizer.save_pretrained(args.out)
             print(f"saved epoch {epoch} to {args.out}")
+        with torch.no_grad():
+            for weight, before in zip(model.parameters(), plain, strict=True):
+                weight.copy_(before)
         epoch_log.append(epoch_numbers)
         # Written every epoch so a crash keeps the epochs that ran.
         summary = {
