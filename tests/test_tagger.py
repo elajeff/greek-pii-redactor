@@ -63,3 +63,26 @@ def test_finds_a_name_past_the_first_window(tokenizer):
     start = text.index("Νίκος")
 
     assert tag_windows(tokenizer, [text], every_name) == [[Span(start, start + 5, "PERSON")]]
+
+
+@pytest.mark.parametrize(
+    ("name_pieces", "expected"),
+    [
+        (["δ"], []),  # one letter of six
+        (["##απάν"], [Span(0, 6, "PERSON")]),  # four of six letters, one of three pieces
+    ],
+)
+def test_a_word_is_judged_on_all_its_pieces(name_pieces, expected):
+    vocabulary = {"<pad>": 0, "<unk>": 1, "δ": 2, "##απάν": 3, "##η": 4}
+    pieces = Tokenizer(models.WordPiece(vocabulary, unk_token="<unk>"))
+    pieces.pre_tokenizer = pre_tokenizers.WhitespaceSplit()
+    splitting = PreTrainedTokenizerFast(tokenizer_object=pieces, pad_token="<pad>")
+
+    def name_in_some_pieces(batch: dict) -> np.ndarray:
+        ids = batch["input_ids"]
+        logits = np.zeros((*ids.shape, 7))  # places and organisations after the person labels
+        logits[..., 5] = 10.0  # B-ORG
+        logits[np.isin(ids, [vocabulary[piece] for piece in name_pieces])] = [0, 10, 0, 0, 0, 0, 0]
+        return logits
+
+    assert tag_windows(splitting, ["δαπάνη"], name_in_some_pieces) == [expected]
