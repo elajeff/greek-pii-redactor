@@ -1,14 +1,18 @@
-"""Downloads the 50 Diavgeia decisions listed in diavgeia_set.json and turns them into text.
+"""Downloads the Diavgeia decisions listed in a set file and turns them into text.
+
+The default set is diavgeia_set.json, the 50 decisions that score_diavgeia.py scores.
+train/diavgeia_passages.json is the other one, the 187 that train/make_passages.py uses.
 
 Needs pdftotext (poppler) on the PATH. A public body can replace a decision with a corrected one
 under the same ADA code, so each PDF comes from https://diavgeia.gov.gr/doc/v/<version>.
-The text is checked against the SHA-256 in diavgeia_set.json, so a changed PDF or a different
+The text is checked against the SHA-256 in the set file, so a changed PDF or a different
 pdftotext version stops the run with the document number.
 
-Output is <out>/pdf/NN.pdf and <out>/txt/NN.txt, in the layout score_diavgeia.py reads.
+Output is <out>/pdf/<id>.pdf and <out>/txt/<id>.txt, with the ids of the set file.
 
 Run:
     python eval/download_diavgeia.py --out data/diavgeia
+    python eval/download_diavgeia.py --set train/diavgeia_passages.json --out data/diavgeia_train
 """
 
 import argparse
@@ -56,11 +60,12 @@ def pdf_text(pdf_path: Path) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--set", type=Path, default=SET_PATH, help="JSON file with the decisions")
     parser.add_argument("--out", type=Path, default=Path("data/diavgeia"))
     args = parser.parse_args()
     if shutil.which("pdftotext") is None:
         raise SystemExit("pdftotext not found. Install poppler and put it on the PATH.")
-    documents = json.loads(SET_PATH.read_text(encoding="utf-8"))
+    documents = json.loads(args.set.read_text(encoding="utf-8"))
     (args.out / "pdf").mkdir(parents=True, exist_ok=True)
     (args.out / "txt").mkdir(exist_ok=True)
     for document in documents:
@@ -69,7 +74,7 @@ def main() -> None:
         pdf_path.write_bytes(fetch_pdf(document["version"]))
         text_bytes = pdf_text(pdf_path).replace(REPLACED_STAMP, "").encode("utf-8")
         if hashlib.sha256(text_bytes).hexdigest() != document["sha256"]:
-            raise SystemExit(f"Document {number}: the text differs from the one that was scored")
+            raise SystemExit(f"Document {number}: the text differs from the one in the set")
         (args.out / "txt" / f"{number}.txt").write_bytes(text_bytes)
         print(f"{number} ok")
         time.sleep(POLITE_WAIT_SECONDS)
