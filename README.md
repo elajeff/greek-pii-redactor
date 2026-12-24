@@ -12,11 +12,11 @@ I compared the name detection with Presidio (using its Greek spaCy model) and wi
 
 | Names found, unseen text | Universal NER (509 names) | Diavgeia (342 names) | Both (851 names) | Wrong hits |
 | --- | --- | --- | --- | --- |
-| greek-pii-redactor | 467 (92%) | 311 (91%) | **778 (91%)** | 76 |
+| greek-pii-redactor | 471 (93%) | 338 (99%) | **809 (95%)** | 63 |
 | Presidio | 372 (73%) | 163 (48%) | 535 (63%) | 243 |
 | qwen3:4b-instruct | 371 (73%) | 216 (63%) | 587 (69%) | 254 |
 
-Universal NER is sentences from the Universal Dependencies Greek treebank, scored by exact span (`eval/evaluate.py`). Diavgeia is 50 government decisions I labelled by hand: payments, hirings, contracts and licences. A name counts as found when every letter of it is hidden (`eval/score_diavgeia.py`), so that column is looser than the first. A wrong hit is a hidden span that isn't a labelled name. The documents are downloaded by `eval/download_diavgeia.py`, and the labels are stored as offsets in `eval/diavgeia_set.json`. Both sets are small. Many of the Diavgeia names are in capitals, and Presidio misses most of those. Of the wrong hits, 34 are on Diavgeia for greek-pii-redactor, 111 for Presidio and only 9 for qwen.
+Universal NER is sentences from the Universal Dependencies Greek treebank, scored by exact span (`eval/evaluate.py`). Diavgeia is 50 government decisions I labelled by hand: payments, hirings, contracts and licences. A name counts as found when every letter of it is hidden (`eval/score_diavgeia.py`), so that column is looser than the first. A wrong hit is a hidden span that isn't a labelled name. The documents are downloaded by `eval/download_diavgeia.py`, and the labels are stored as offsets in `eval/diavgeia_set.json`. Both sets are small. Many of the Diavgeia names are in capitals, and Presidio misses most of those. Of the wrong hits, 16 are on Diavgeia for greek-pii-redactor, 111 for Presidio and only 9 for qwen.
 
 On Diavgeia the same run also covers the IDs. Presidio has no Greek ΑΦΜ or ΑΜΚΑ recognizer in my setup, so its zeros there come from the setup, not from a weak recognizer.
 
@@ -28,7 +28,7 @@ On Diavgeia the same run also covers the IDs. Presidio has no Greek ΑΦΜ or Α
 | Phone | 41 | 36 | 38 |
 | Email | 14 | 14 | 14 |
 
-Presidio's Greek model was trained on the treebank the Universal NER sentences come from, though its name labels came from another corpus. With all the Universal NER text lowercased, greek-pii-redactor still finds 464 of the names, with 53 wrong hits, and Presidio 148, with 122.
+Presidio's Greek model was trained on the treebank the Universal NER sentences come from, though its name labels came from another corpus. With all the Universal NER text lowercased, greek-pii-redactor still finds 459 of the names, with 53 wrong hits, and Presidio 148, with 122.
 
 ### Text the tagger trained on
 
@@ -36,13 +36,13 @@ The WikiANN and elNER test sets, 2000 sentences each with 1906 names between the
 
 | | Names found (of 1906) | Wrong hits |
 | --- | --- | --- |
-| greek-pii-redactor | 1808 | 125 |
+| greek-pii-redactor | 1815 | 119 |
 | Presidio | 1436 | 450 |
 | qwen3:4b-instruct | 1329 | 534 |
 
 ### Speed
 
-For the 2000 WikiANN sentences greek-pii-redactor takes 17 seconds on my RTX 5070, against Presidio's 7 and the LLM's 71 minutes. Without a GPU it's the slow part: about 3 minutes. The times are averages of three runs, except the LLM, which I ran once. The tagger also comes as 8-bit ONNX, which on the CPU was about 6 times faster than PyTorch. It finds slightly fewer names on the unseen text: 457 against 467 on Universal NER and 306 against 311 on Diavgeia. On WikiANN it finds 5 more, with 6 fewer wrong hits. Precision and recall for each dataset, and the commands, are in [docs/evaluation.md](https://github.com/elajeff/greek-pii-redactor/blob/main/docs/evaluation.md).
+For the 2000 WikiANN sentences greek-pii-redactor takes 17 seconds on my RTX 5070, against Presidio's 7 and the LLM's 71 minutes. Without a GPU it's the slow part: about 3 minutes. The times are averages of three runs, except the LLM, which I ran once. The tagger also comes as 8-bit ONNX, which on the CPU was 5 to 6 times faster than PyTorch. On the unseen text it does as well: the same 471 names on Universal NER, and 340 against 338 on Diavgeia. On WikiANN it finds 5 fewer, with 2 more wrong hits. Precision and recall for each dataset, and the commands, are in [docs/evaluation.md](https://github.com/elajeff/greek-pii-redactor/blob/main/docs/evaluation.md).
 
 ## What it does
 
@@ -76,7 +76,7 @@ reply = client.chat.completions.create(
 print(reply.choices[0].message.content)
 ```
 
-The key is passed on to the upstream as the `Authorization` header; Ollama ignores it, a hosted provider needs its real key there. Started like this, the proxy only replaces IDs. To replace names too, install the `tagger` extra (torch and transformers), download the [name tagger](https://huggingface.co/elajeff/greek-pii-redactor-ner) with `hf download elajeff/greek-pii-redactor-ner --local-dir tagger`, and add `--model-dir tagger`. The tagger is a 2.1 GB download. With it, the upstream gets `Γράψε ένα σύντομο ευχαριστήριο email προς τον [PERSON_1] (ΑΦΜ [AFM_1]).` and the name and ΑΦΜ are put back in the reply. Without a GPU, the [8-bit ONNX copy](https://huggingface.co/elajeff/greek-pii-redactor-ner-onnx) has a 561 MB model file, runs faster and is close in accuracy: install the `onnx` extra instead, which doesn't install torch, run `hf download elajeff/greek-pii-redactor-ner-onnx --local-dir tagger-onnx` and add `--model-dir tagger-onnx`.
+The key is passed on to the upstream as the `Authorization` header; Ollama ignores it, a hosted provider needs its real key there. Started like this, the proxy only replaces IDs. To replace names too, install the `tagger` extra (torch and transformers), download the [name tagger](https://huggingface.co/elajeff/greek-pii-redactor-ner) with `hf download elajeff/greek-pii-redactor-ner --local-dir tagger`, and add `--model-dir tagger`. The tagger is a 2.1 GB download. With it, the upstream gets `Γράψε ένα σύντομο ευχαριστήριο email προς τον [PERSON_1] (ΑΦΜ [AFM_1]).` and the name and ΑΦΜ are put back in the reply. Without a GPU, the [8-bit ONNX copy](https://huggingface.co/elajeff/greek-pii-redactor-ner-onnx) has a 574 MB model file, runs faster and is close in accuracy: install the `onnx` extra instead, which doesn't install torch, run `hf download elajeff/greek-pii-redactor-ner-onnx --local-dir tagger-onnx` and add `--model-dir tagger-onnx`.
 
 To work on the code instead, clone the repository and install it with `pip install -e ".[serve]"` from its root.
 

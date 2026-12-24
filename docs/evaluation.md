@@ -1,6 +1,6 @@
 # Evaluation
 
-Exact-span precision and recall, apart from the leak counts: a span counts only if start, end and kind all match. Every number here comes from the script named with it, run on my machine (RTX 5070). The tagger is the published one: xlm-roberta-large trained with `train/train_tagger.py --base-model FacebookAI/xlm-roberta-large --grad-accumulation 4 --learning-rate 1e-5 --caps-share 0.25 --seed 3` on WikiANN, elNER and the synthetic train file (`eval/make_synthetic.py --seed 11 --split train --count 2000`). It was trained before [these changes to the training](name-tagger.md#training).
+Exact-span precision and recall, apart from the leak counts: a span counts only if start, end and kind all match. Every number here comes from the script named with it, run on my machine (RTX 5070). The tagger is the published one: xlm-roberta-large trained with `train/train_tagger.py --base-model FacebookAI/xlm-roberta-large --grad-accumulation 4 --learning-rate 1e-5 --caps-share 0.25 --seed 3` on WikiANN, elNER, synthetic sentences, made-up forms and passages from real decisions with made-up names ([how it was trained](name-tagger.md#training)).
 
 ## Detectors
 
@@ -26,7 +26,7 @@ Exact-span precision and recall, apart from the leak counts: a span counts only 
 
 | Kind | Rules only | Presidio + spaCy el | qwen3:4b-instruct + rules | XLM-R tagger + rules |
 | --- | --- | --- | --- | --- |
-| Names (1515) | finds none | 0.985 / 0.698 | 0.981 / 0.868 | 0.999 / 0.999 |
+| Names (1515) | finds none | 0.985 / 0.698 | 0.981 / 0.868 | 0.999 / 0.998 |
 | ΑΦΜ (232) | 1.000 / 1.000 | finds none | 1.000 / 1.000 | 1.000 / 1.000 |
 | ΑΜΚΑ (270) | 1.000 / 1.000 | finds none | 1.000 / 1.000 | 1.000 / 1.000 |
 | IBAN (483) | 1.000 / 1.000 | 1.000 / 1.000 | 1.000 / 1.000 | 1.000 / 1.000 |
@@ -43,13 +43,13 @@ All 2521 sentences of the Universal NER Greek set, its train, dev and test split
 
 | Rules only | Presidio + spaCy el | qwen3:4b-instruct | XLM-R tagger |
 | --- | --- | --- | --- |
-| finds none | 0.738 / 0.731 | 0.602 / 0.729 | 0.917 / 0.917 |
+| finds none | 0.738 / 0.731 | 0.602 / 0.729 | 0.909 / 0.925 |
 
 The script scores the same sentences again with all their text lowercased and the same spans, so none of the 509 names has a capital letter. A quarter of the tagger's training sentences are lowercased each epoch. I didn't run the LLM on this copy. Precision / recall:
 
 | Rules only | Presidio + spaCy el | qwen3:4b-instruct | XLM-R tagger |
 | --- | --- | --- | --- |
-| finds none | 0.548 / 0.291 | not run | 0.897 / 0.912 |
+| finds none | 0.548 / 0.291 | not run | 0.896 / 0.902 |
 
 ## Diavgeia decisions
 
@@ -67,20 +67,20 @@ The script scores by the letters and digits of each labelled span, as in the lea
 
 | | Gold | Rules only | Presidio + spaCy el | qwen3:4b-instruct + rules | XLM-R tagger + rules | Tagger as 8-bit ONNX + rules |
 | --- | --- | --- | --- | --- | --- | --- |
-| Names | 342 | 0 / 0 / 342 | 163 / 20 / 159 | 216 / 13 / 113 | 311 / 8 / 23 | 306 / 8 / 28 |
+| Names | 342 | 0 / 0 / 342 | 163 / 20 / 159 | 216 / 13 / 113 | 338 / 3 / 1 | 340 / 1 / 1 |
 | ΑΦΜ | 42 | 40 / 2 / 0 | 0 / 0 / 42 | 40 / 2 / 0 | 40 / 2 / 0 | 40 / 2 / 0 |
 | ΑΜΚΑ | 3 | 3 / 0 / 0 | 0 / 0 / 3 | 3 / 0 / 0 | 3 / 0 / 0 | 3 / 0 / 0 |
 | IBAN | 3 | 3 / 0 / 0 | 3 / 0 / 0 | 3 / 0 / 0 | 3 / 0 / 0 | 3 / 0 / 0 |
 | Phone | 41 | 36 / 1 / 4 | 38 / 0 / 3 | 36 / 1 / 4 | 36 / 1 / 4 | 36 / 1 / 4 |
 | Email | 14 | 14 / 0 / 0 | 14 / 0 / 0 | 14 / 0 / 0 | 14 / 0 / 0 | 14 / 0 / 0 |
 
-Per person, 24 of the 240 people leak some part of a name with the tagger (0.100), 26 with its 8-bit copy (0.108), 138 with Presidio (0.575), 104 with the LLM (0.433) and all 240 with the rules only. The score counts a lone surname and the full name from the same document as two people. Presidio runs with no recognizer for ΑΦΜ or ΑΜΚΑ, so its zeros there come from the setup.
+Per person, 3 of the 240 people leak some part of a name with the tagger (0.013), 2 with its 8-bit copy (0.008), 138 with Presidio (0.575), 104 with the LLM (0.433) and all 240 with the rules only. The score counts a lone surname and the full name from the same document as two people. Presidio runs with no recognizer for ΑΦΜ or ΑΜΚΑ, so its zeros there come from the setup.
 
-The score also counts what gets hidden outside every labelled span. The tagger hides 34 names that aren't, its 8-bit copy 36, Presidio 111 and the LLM 9; the rules hide 6 phone numbers that aren't and Presidio 13. The tagger's 34 are mostly words on payment forms (ΤΑΜΙΑΣ, ΛΑΒΩΝ), place names and company names, and the rules' 6 are five budget codes that start with 212, like an Athens landline, and one reference number. The rules hid 24 until I limited landlines to real area codes, which I did after seeing these documents, so the 6 isn't a result on unseen text. The phone row in the table came out the same before and after. 50 documents is a small set.
+The score also counts what gets hidden outside every labelled span. The tagger hides 16 names that aren't, its 8-bit copy 17, Presidio 111 and the LLM 9; the rules hide 6 phone numbers that aren't and Presidio 13. Of the 17, 9 are people's names inside company names, like the surname in «ΠΑΠΠΑΣ & ΣΙΑ ΕΕ», and the rules' 6 are five budget codes that start with 212, like an Athens landline, and one reference number. The rules hid 24 until I limited landlines to real area codes, which I did after seeing these documents, so the 6 isn't a result on unseen text. The phone row in the table came out the same before and after. 50 documents is a small set.
 
-Most decisions are longer than the 512 tokens the tagger can read at once, so it reads them in windows that share 128 tokens, and a token in two windows gets its label from the average of both. It used to read 128 tokens at a time and hide a word if any window took it for a name, which gave 309 / 13 / 20 on the names here and 38 wrongly hidden ones. I picked the new window sizes on other decisions, not on these 50.
+Most decisions are longer than the 512 tokens the tagger can read at once, so it reads them in windows that share 128 tokens, and a token in two windows gets its label from the average of both. I picked the window sizes on other decisions, not on these 50.
 
-The tagger reads a word in pieces. The word is hidden when its probability of being a name, averaged over its letters, is above 0.5. I picked that cut-off on 260 other decisions.
+The tagger reads a word in pieces. The word is hidden when its probability of being a name, averaged over its letters, is above 0.5. I picked that cut-off on 260 other decisions. Up to version 0.4.0 one piece was enough to hide the whole word. With the same tagger that hides 339 of the names here and 36 words that aren't names, against 338 and 16.
 
 ## Leaks
 
@@ -94,29 +94,29 @@ Hidden / partial / full, for the PyTorch tagger and the 8-bit ONNX copy describe
 
 | Test set | PyTorch | ONNX, 8-bit |
 | --- | --- | --- |
-| Universal NER, names (509) | 477 / 10 / 22 | 467 / 11 / 31 |
-| Universal NER lowercased, names (509) | 473 / 11 / 25 | 464 / 11 / 34 |
-| Synthetic, names (2000) | 1999 / 0 / 1 | 1999 / 0 / 1 |
+| Universal NER, names (509) | 483 / 10 / 16 | 481 / 11 / 17 |
+| Universal NER lowercased, names (509) | 473 / 9 / 27 | 470 / 9 / 30 |
+| Synthetic, names (2000) | 1997 / 1 / 2 | 1995 / 0 / 5 |
 | Synthetic, IDs (3217) | 3217 / 0 / 0 | 3217 / 0 / 0 |
 
-Most partial leaks are only a title that the Universal NER labels include and the tagger leaves out, as in «βασιλιά Κωνσταντίνο» or «κ. Τρακατέλλης»: 8 of the 10 and 8 of the 11 lowercased with PyTorch, 9 of 11 and 8 of 11 with the 8-bit model. Of the rest, one is a label that starts with a country («Αλγερίας, Νταχού Ουλντ Καμπλία») and the others leave part of a name visible, such as «του Θεολόγου του Μουγκού» of «Αγίου Ιωάννου του Θεολόγου του Μουγκού».
+Most partial leaks are only a title that the Universal NER labels include and the tagger leaves out, as in «βασιλιά Κωνσταντίνο» or «κ. Τρακατέλλης»: 7 of the 10 and 6 of the 9 lowercased with PyTorch, 8 of 11 and 6 of 9 with the 8-bit model. Of the rest, one is a label that starts with a country («Αλγερίας, Νταχού Ουλντ Καμπλία») and the others leave part of a name visible, such as «Ουρανοφόρα» of «Παναγία Ουρανοφόρα».
 
-The script also counts redacted spans that touch no labelled one: 21 names on Universal NER and 32 lowercased with PyTorch, 22 and 29 with the 8-bit model, none in the synthetic file. The labels miss some names, so some of these are real names.
+The script also counts redacted spans that touch no labelled one: 22 names on Universal NER and 28 lowercased with PyTorch, 23 and 29 with the 8-bit model, none in the synthetic file. The labels miss some names, so some of these are real names.
 
 The same run makes copies of Universal NER and of the Greek sentences of the synthetic file with the names written differently, with a fixed seed for the random edits: the whole text without accents, the same in capitals, one typo in each name (two neighbouring letters swapped, one dropped or one doubled), one Greek letter in each name swapped for the Latin one that looks the same (Α, Ο, Ε, Ρ or ο), and the first labelled name of each sentence repeated as written in a sentence added at the end, such as «Κοινοποίηση: Ρεγγίνα Βασιλοπούλου.». A copy counts only the names it changed, and for the repeat only the second mention. It prints the same copies of WikiANN and elNER validation, which are for choosing fixes and appear here only in the paragraph on capitals training below. Hidden / partial / full:
 
 | Copy | Universal NER names | PyTorch | ONNX, 8-bit | Synthetic Greek names | PyTorch | ONNX, 8-bit |
 | --- | --- | --- | --- | --- | --- | --- |
-| As written | 509 | 477 / 10 / 22 | 467 / 11 / 31 | 1515 | 1514 / 0 / 1 | 1514 / 0 / 1 |
-| No accents | 391 | 363 / 10 / 18 | 358 / 11 / 22 | 1514 | 1513 / 0 / 1 | 1511 / 0 / 3 |
-| Capitals, no accents | 509 | 456 / 11 / 42 | 445 / 11 / 53 | 1515 | 1506 / 3 / 6 | 1499 / 6 / 10 |
-| One typo | 496 | 456 / 11 / 29 | 451 / 10 / 35 | 1498 | 1498 / 0 / 0 | 1497 / 0 / 1 |
-| One look-alike letter | 327 | 303 / 9 / 15 | 296 / 8 / 23 | 1113 | 1112 / 0 / 1 | 1112 / 0 / 1 |
-| Repeated, second mention | 391 | 367 / 3 / 21 | 354 / 5 / 32 | 1515 | 1513 / 0 / 2 | 1508 / 0 / 7 |
+| As written | 509 | 483 / 10 / 16 | 481 / 11 / 17 | 1515 | 1512 / 1 / 2 | 1510 / 0 / 5 |
+| No accents | 391 | 364 / 12 / 15 | 361 / 11 / 19 | 1514 | 1511 / 0 / 3 | 1511 / 0 / 3 |
+| Capitals, no accents | 509 | 462 / 9 / 38 | 461 / 10 / 38 | 1515 | 1475 / 10 / 30 | 1477 / 10 / 28 |
+| One typo | 496 | 467 / 10 / 19 | 464 / 10 / 22 | 1498 | 1492 / 1 / 5 | 1493 / 1 / 4 |
+| One look-alike letter | 327 | 309 / 8 / 10 | 306 / 9 / 12 | 1113 | 1110 / 0 / 3 | 1108 / 1 / 4 |
+| Repeated, second mention | 391 | 371 / 4 / 16 | 371 / 4 / 16 | 1515 | 1506 / 0 / 9 | 1505 / 0 / 10 |
 
-Capitals are the copy that leaks most: 53 Universal NER names instead of 32 with PyTorch and 64 instead of 42 with the 8-bit model. Of the 53, 12 are Latin-script names such as WATSON and VON WOGAU, and 7 are ΚΑΣΤΡΟ (Castro), which never leaks as written. In the synthetic capitals, all 3 partial leaks with PyTorch leave a first name visible, such as ΛΟΓΟΘΕΤΗΣ or ΥΠΑΠΑΝΤΗ. `redact` hides only the names the tagger finds, so a second mention it misses stays even when the first is hidden: that happened in 14 of 375 Universal NER sentences and 2 of 1515 synthetic ones with PyTorch, 18 of 365 and 6 of 1514 with the 8-bit model. Universal NER itself repeats a name word for word in one sentence only 4 times, and both models hide all 4 second mentions.
+Capitals are the copy that leaks most: 47 Universal NER names instead of 26 with PyTorch and 48 instead of 28 with the 8-bit model. Of the 47, 9 are Latin-script names such as WATSON and VON WOGAU, and 12 are ΚΑΣΤΡΟ (Castro), which leaks 5 times as written. In the synthetic capitals 40 names leak with PyTorch, against 9 with the tagger before this one. Many are also ordinary words in capitals: 8 of the 40 have ΔΗΜΟΣ (municipality) in one of its cases, and others are ΑΚΡΙΒΗ (expensive) and ΤΑΞΙΑΡΧΟΣ (brigadier). `redact` hides only the names the tagger finds, so a second mention it misses stays even when the first is hidden: that happened in 8 of 373 Universal NER sentences and 2 of 1508 synthetic ones with PyTorch, 8 of 371 and 2 of 1507 with the 8-bit model. Universal NER itself repeats a name word for word in one sentence only 4 times, and both models hide all 4 second mentions.
 
-The published tagger was trained with a quarter of its sentences in capitals without accents (`--caps-share 0.25`), besides the lowercased quarter. Before training it I wrote down when I'd keep it: on the capitals copies of WikiANN and elNER validation, all 3 seeds leak fewer names than the 3 seeds trained without capitals, and the mean validation F1 of the 3 seeds drops by no more than the spread between those without. It passed: 279, 253 and 234 full leaks against 369, 417 and 419 (57, 44 and 50 partial ones against 76, 54 and 68), and F1 dropped by 0.002 against a spread of 0.005. The counts in this paragraph are from when the tagger read 128 tokens at a time. The other copies of the same validation sets leaked more, on average over the seeds: as written 178 full leaks against 150, no accents 211 against 182, one typo 215 against 183 and look-alike letters 158 against 135. I published seed 3, the one with the best validation F1.
+The tagger is trained with a quarter of its sentences in capitals without accents (`--caps-share 0.25`), besides the lowercased quarter. I tested that on the version before this one, and wrote down beforehand when I'd keep it: on the capitals copies of WikiANN and elNER validation, all 3 seeds leak fewer names than the 3 seeds trained without capitals, and the mean validation F1 of the 3 seeds drops by no more than the spread between those without. It passed: 279, 253 and 234 full leaks against 369, 417 and 419 (57, 44 and 50 partial ones against 76, 54 and 68), and F1 dropped by 0.002 against a spread of 0.005. The counts in this paragraph are from when the tagger read 128 tokens at a time. The other copies of the same validation sets leaked more, on average over the seeds: as written 178 full leaks against 150, no accents 211 against 182, one typo 215 against 183 and look-alike letters 158 against 135.
 
 IDs are found by the rules alone, so the script also makes copies of the whole synthetic file with the IDs of one kind written another way, and counts only the IDs a copy changed. Some are formats the rules don't match, such as 291.417.771. Two come from Greek public-sector and contact pages I looked at: `(+30) 210 1234567` and `info[at]example.gr`. The typo copy swaps two different neighbouring digits, and the scan-noise copy writes one 0 as the letter O. Run without `--model-dir`, hidden / partial / full (the PyTorch run gives the same counts):
 
@@ -149,7 +149,7 @@ Spaced ΑΦΜ and ΑΜΚΑ, lowercase or hyphenated IBANs and emails with [at] a
 
 | Rules only | Presidio + spaCy el | qwen3:4b-instruct | XLM-R tagger |
 | --- | --- | --- | --- |
-| finds none | 0.639 / 0.649 | 0.647 / 0.628 | 0.913 / 0.931 |
+| finds none | 0.639 / 0.649 | 0.647 / 0.628 | 0.921 / 0.941 |
 
 ## elNER
 
@@ -157,7 +157,7 @@ Spaced ΑΦΜ and ΑΜΚΑ, lowercase or hyphenated IBANs and emails with [at] a
 
 | Rules only | Presidio + spaCy el | qwen3:4b-instruct | XLM-R tagger |
 | --- | --- | --- | --- |
-| finds none | 0.875 / 0.846 | 0.771 / 0.759 | 0.955 / 0.964 |
+| finds none | 0.875 / 0.846 | 0.771 / 0.759 | 0.954 / 0.962 |
 
 ## Names it hasn't seen
 
@@ -165,11 +165,11 @@ Spaced ΑΦΜ and ΑΜΚΑ, lowercase or hyphenated IBANs and emails with [at] a
 
 | | Recall |
 | --- | --- |
-| WikiANN names seen in training (364) | 0.951 |
-| WikiANN names not seen (530) | 0.917 |
-| Synthetic, name lowercased | 0.993 |
-| Synthetic, surname alone | 0.999 |
-| Synthetic, article before the name dropped | 1.000 |
+| WikiANN names seen in training (366) | 0.962 |
+| WikiANN names not seen (528) | 0.926 |
+| Synthetic, name lowercased | 0.980 |
+| Synthetic, surname alone | 0.997 |
+| Synthetic, article before the name dropped | 0.999 |
 
 I picked the model on the validation splits, not by these. Earlier test results did steer what I tried, though (training on elNER, lowercasing or capitalising part of the training sentences), so the tests aren't completely blind.
 
@@ -184,7 +184,7 @@ The test JSONL files used here have these SHA-256 checksums:
 
 ## Speed
 
-Wall time for the 2000 WikiANN sentences, average of three runs of the WikiANN part of `eval/evaluate.py --model-dir <tagger>`. The CPU row is the same with `CUDA_VISIBLE_DEVICES=-1`. The LLM's time is the one run with `--ollama-model` (4260.2 s); I didn't repeat it.
+Wall time for the 2000 WikiANN sentences, average of three runs of the WikiANN part of `eval/evaluate.py --model-dir <tagger>`. The CPU row is the same with `CUDA_VISIBLE_DEVICES=-1`. The LLM's time is the one run with `--ollama-model` (4260.2 s); I didn't repeat it. These times are from the tagger before this one, which has the same size.
 
 | | Rules only | Presidio + spaCy el | qwen3:4b-instruct | XLM-R tagger |
 | --- | --- | --- | --- | --- |
@@ -195,29 +195,29 @@ The single runs behind the averages: Presidio 7.4, 6.7, 6.8 s on the GPU and 7.3
 
 ## 8-bit ONNX on the CPU
 
-`CUDA_VISIBLE_DEVICES=-1 python eval/onnx_tagger.py --model-dir <tagger> --out <folder>` exports the tagger to ONNX, quantises its weights to 8-bit integers with ONNX Runtime's dynamic quantisation, and scores PyTorch, ONNX and 8-bit ONNX on the CPU, PERSON only. It quantises with `reduce_range=True` (7-bit weights), because full 8-bit weights can saturate on x86 CPUs without VNNI and lose accuracy; I only ran it on a CPU with VNNI. Each column of a weight matrix gets its own scale. One layer keeps its 32-bit weights: a few values going into it are far larger than the rest, and rounding them all on one 8-bit scale lost names. The published 8-bit file was made before these last two settings, and so were the 8-bit numbers on this page. `<folder>` can be passed as `--model-dir` to the package installed with the `onnx` extra, and the one I made is on [Hugging Face](https://huggingface.co/elajeff/greek-pii-redactor-ner-onnx).
+`CUDA_VISIBLE_DEVICES=-1 python eval/onnx_tagger.py --model-dir <tagger> --out <folder>` exports the tagger to ONNX, quantises its weights to 8-bit integers with ONNX Runtime's dynamic quantisation, and scores PyTorch, ONNX and 8-bit ONNX on the CPU, PERSON only. It quantises with `reduce_range=True` (7-bit weights), because full 8-bit weights can saturate on x86 CPUs without VNNI and lose accuracy; I only ran it on a CPU with VNNI. Each column of a weight matrix gets its own scale. One layer keeps its 32-bit weights: a few values going into it are far larger than the rest, and rounding them all on one 8-bit scale lost names. `<folder>` can be passed as `--model-dir` to the package installed with the `onnx` extra, and the one I made is on [Hugging Face](https://huggingface.co/elajeff/greek-pii-redactor-ner-onnx).
 
 Names, precision / recall. The 8-bit column is `eval/evaluate.py --model-dir <folder>`, the PyTorch column repeats the tables above:
 
 | Test set | PyTorch | ONNX, 8-bit |
 | --- | --- | --- |
-| Synthetic, Greek sentences (1515) | 0.999 / 0.999 | 1.000 / 0.999 |
-| Universal NER (509) | 0.917 / 0.917 | 0.912 / 0.898 |
-| Universal NER, lowercased (509) | 0.897 / 0.912 | 0.907 / 0.898 |
-| WikiANN (894) | 0.913 / 0.931 | 0.920 / 0.936 |
-| elNER (1012) | 0.955 / 0.964 | 0.959 / 0.964 |
+| Synthetic, Greek sentences (1515) | 0.999 / 0.998 | 1.000 / 0.997 |
+| Universal NER (509) | 0.909 / 0.925 | 0.909 / 0.925 |
+| Universal NER, lowercased (509) | 0.896 / 0.902 | 0.896 / 0.898 |
+| WikiANN (894) | 0.921 / 0.941 | 0.919 / 0.935 |
+| elNER (1012) | 0.954 / 0.962 | 0.957 / 0.959 |
 
-The biggest gap is on Universal NER as written, where the 8-bit model finds 457 of the names against 467 and makes 2 more wrong hits. With that text lowercased it finds 457 against 464, with 6 fewer wrong hits, and on WikiANN it finds 5 more names, with 6 fewer wrong hits.
+On Universal NER as written both find 471 names and make 47 wrong hits. With that text lowercased the 8-bit model finds 457 names against 459, with the same 53 wrong hits. On WikiANN it finds 5 fewer names, with 2 more wrong hits, and on elNER 3 fewer, with 3 fewer wrong hits.
 
-Time and size, from an `eval/onnx_tagger.py` run made when the tagger still read 128 tokens at a time. Almost all of these sentences fit in one window either way:
+Time and size, average of three `eval/onnx_tagger.py` runs:
 
 | | Universal NER time | WikiANN time | Model weights |
 | --- | --- | --- | --- |
-| PyTorch | 316.0 s | 191.8 s | 2235 MB |
-| ONNX | 153.2 s | 82.0 s | 2236 MB |
-| ONNX, 8-bit | 53.9 s | 32.1 s | 561 MB |
+| PyTorch | 305.6 s | 202.4 s | 2235 MB |
+| ONNX | 147.2 s | 77.6 s | 2236 MB |
+| ONNX, 8-bit | 64.3 s | 34.3 s | 574 MB |
 
-ONNX on its own gives the same counts as PyTorch in about half the time. The 8-bit model is 5.9 to 6.0 times faster than PyTorch. One run each on a 12-thread CPU, with PyTorch at its default of 6 threads.
+ONNX on its own gives the same counts as PyTorch in less than half the time. The 8-bit model is 4.8 times faster than PyTorch on Universal NER and 5.9 on WikiANN. The CPU has 12 threads, and PyTorch ran at its default of 6. The third run was the slowest in every row. On Universal NER the three runs took 296.6, 274.0, 346.3 s with PyTorch, 130.1, 136.3, 175.2 s with ONNX and 52.3, 54.7, 85.8 s with 8-bit; on WikiANN 168.2, 167.6, 271.3, then 70.5, 73.5, 88.9, then 28.6, 35.3, 39.0 s.
 
 ## Repeatability
 
