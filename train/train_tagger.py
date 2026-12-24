@@ -11,6 +11,10 @@ on elNER validation, and the mean of the two picks the epoch, so both count the 
 WikiANN has about four times the sentences. With --without-elner, WikiANN validation alone picks
 it. Training stops after PATIENCE epochs without a gain. Needs a CUDA GPU.
 
+WikiANN and elNER put spaces around punctuation marks, so spacing.py takes them out in
+NATURAL_SPACING_SHARE of their sentences. That includes validation, so its F1 can't be compared
+with F1 on the files as they are.
+
 The weights that are scored and saved are an exponential moving average of the training weights
 over the steps. Training itself goes on from the plain weights.
 
@@ -42,6 +46,7 @@ import sys
 from pathlib import Path
 
 import torch
+from spacing import natural_spacing
 from transformers import (
     AutoModelForTokenClassification,
     AutoTokenizer,
@@ -77,6 +82,9 @@ from records import (
 DEFAULT_BASE_MODEL = "FacebookAI/xlm-roberta-base"
 DEFAULT_SEED = 42
 DEFAULT_LOWERCASE_SHARE = 0.25  # most sentences stay cased, like most real text
+NATURAL_SPACING_SHARE = 0.75  # the rest keep their spaces, so the tagger still reads those
+# Its own generator, apart from --seed, so runs on all the records respace the same sentences.
+SPACING_SEED = 31
 IGNORE = -100  # label id that the loss skips (special tokens)
 # The first three are tagger.LABELS. decode_spans ends a name at any of the other four.
 TAGS = (*LABELS, "B-LOC", "I-LOC", "B-ORG", "I-ORG")
@@ -107,6 +115,17 @@ def fraction(text: str) -> float:
     if not 0 < share <= 1:
         raise argparse.ArgumentTypeError(f"{text} is outside (0, 1]")
     return share
+
+
+def respace(records: list[dict], rng: random.Random) -> list[dict]:
+    """natural_spacing on NATURAL_SPACING_SHARE of the records that have places and organisations.
+    The synthetic sentences don't, and already have normal spacing."""
+    return [
+        natural_spacing(record, rng)
+        if "places_and_organisations" in record and rng.random() < NATURAL_SPACING_SHARE
+        else record
+        for record in records
+    ]
 
 
 def label_tokens(offsets: list[tuple[int, int]], spans: set[Span]) -> list[int]:
@@ -301,6 +320,11 @@ def main() -> None:
     print(f"{len(train_records)} training records")
     wikiann_validation = load_records(args.data_dir, *WIKIANN_VALIDATION)
     elner_validation = [] if args.without_elner else load_records(args.data_dir, *ELNER_VALIDATION)
+    # One generator for all three, so this order decides which sentences are respaced.
+    spacing_rng = random.Random(SPACING_SEED)
+    train_records = respace(train_records, spacing_rng)
+    wikiann_validation = respace(wikiann_validation, spacing_rng)
+    elner_validation = respace(elner_validation, spacing_rng)
     # str.lower() turns İ into two characters, which would shift the span offsets after it, so
     # those sentences stay cased.
     lowercased_records = [
