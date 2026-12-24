@@ -1,6 +1,7 @@
 """Downloads the 50 Diavgeia decisions listed in diavgeia_set.json and turns them into text.
 
-Needs pdftotext (poppler) on the PATH. Each PDF comes from https://diavgeia.gov.gr/doc/<ADA>.
+Needs pdftotext (poppler) on the PATH. A public body can replace a decision with a corrected one
+under the same ADA code, so each PDF comes from https://diavgeia.gov.gr/doc/v/<version>.
 The text is checked against the SHA-256 in diavgeia_set.json, so a changed PDF or a different
 pdftotext version stops the run with the document number.
 
@@ -17,30 +18,31 @@ import shutil
 import subprocess
 import time
 from pathlib import Path
-from urllib.parse import quote
 from urllib.request import Request, urlopen
 
 SET_PATH = Path(__file__).with_name("diavgeia_set.json")
-DOC_URL = "https://diavgeia.gov.gr/doc/"
+VERSION_URL = "https://diavgeia.gov.gr/doc/v/"
+# Diavgeia prints this line on the pages of a version that has been replaced.
+REPLACED_STAMP = "ΜΗ ΕΓΚΥΡΟ - ΔΙΟΡΘΩΘΗΚΕ ΑΠΟ ΝΕΟΤΕΡΟ\n\n"
 USER_AGENT = "python-client"  # the default Python one is refused
 ATTEMPTS = 3
 RETRY_WAIT_SECONDS = 5
 POLITE_WAIT_SECONDS = 1  # between documents, so the site isn't hit in a burst
 
 
-def fetch_pdf(ada: str) -> bytes:
+def fetch_pdf(version: str) -> bytes:
     for attempt in range(1, ATTEMPTS + 1):
         try:
-            request = Request(DOC_URL + quote(ada), headers={"User-Agent": USER_AGENT})
+            request = Request(VERSION_URL + version, headers={"User-Agent": USER_AGENT})
             with urlopen(request, timeout=90) as response:
                 pdf = response.read()
         except OSError as error:
             if attempt == ATTEMPTS:
-                raise SystemExit(f"Download failed for {ada}: {error}") from error
+                raise SystemExit(f"Download failed for version {version}: {error}") from error
             time.sleep(RETRY_WAIT_SECONDS)
             continue
         if not pdf.startswith(b"%PDF"):
-            raise SystemExit(f"{ada}: the reply is not a PDF")
+            raise SystemExit(f"Version {version}: the reply is not a PDF")
         return pdf
     raise AssertionError("unreachable")
 
@@ -64,8 +66,8 @@ def main() -> None:
     for document in documents:
         number = document["id"]
         pdf_path = args.out / "pdf" / f"{number}.pdf"
-        pdf_path.write_bytes(fetch_pdf(document["ada"]))
-        text_bytes = pdf_text(pdf_path).encode("utf-8")
+        pdf_path.write_bytes(fetch_pdf(document["version"]))
+        text_bytes = pdf_text(pdf_path).replace(REPLACED_STAMP, "").encode("utf-8")
         if hashlib.sha256(text_bytes).hexdigest() != document["sha256"]:
             raise SystemExit(f"Document {number}: the text differs from the one that was scored")
         (args.out / "txt" / f"{number}.txt").write_bytes(text_bytes)
