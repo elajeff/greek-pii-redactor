@@ -53,7 +53,7 @@ The script scores the same sentences again with all their text lowercased and th
 
 ## Diavgeia decisions
 
-50 decisions from [diavgeia.gov.gr](https://diavgeia.gov.gr), picked at random with seed 2026 from four groups (13 payments, 13 hirings, 12 contracts, 12 licences and other acts about one person), turned into text with `pdftotext` and labelled by hand: 342 name mentions (240 people), 42 ΑΦΜ, 3 ΑΜΚΑ, 3 IBAN, 41 phone numbers and 14 emails. The tagger didn't train on them. `eval/diavgeia_set.json` holds each document's ADA, a SHA-256 of its text and the labels as offsets with no text; `eval/download_diavgeia.py` fetches the PDFs and stops if a text differs from its hash.
+50 decisions from [diavgeia.gov.gr](https://diavgeia.gov.gr), picked at random with seed 2026 from four groups (13 payments, 13 hirings, 12 contracts, 12 licences and other acts about one person), turned into text with `pdftotext` and labelled by hand: 342 name mentions (240 people), 42 ΑΦΜ, 3 ΑΜΚΑ, 3 IBAN, 41 phone numbers and 14 emails. The tagger didn't train on them. `eval/diavgeia_set.json` holds each document's ADA and version, a SHA-256 of its text and the labels as offsets with no text; `eval/download_diavgeia.py` fetches those versions and stops if a text differs from its hash.
 
 ```powershell
 .\.venv\Scripts\python.exe eval/download_diavgeia.py --out data/diavgeia
