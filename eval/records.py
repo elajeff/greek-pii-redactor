@@ -35,6 +35,11 @@ FORMS_TRAIN = (
     "forms_train.jsonl",
     "python train/download_form_words.py, then python train/make_forms.py",
 )
+PASSAGES_TRAIN = (
+    "passages_train.jsonl",
+    "python eval/download_diavgeia.py --set train/diavgeia_passages.json "
+    "--out data/diavgeia_train, then python train/make_passages.py",
+)
 SYNTHETIC_TEST = (
     "synthetic_test.jsonl",
     "python eval/make_synthetic.py --seed 7 --split test --count 2000",
@@ -68,6 +73,7 @@ def training_records(
     if not without_synthetic:
         records.extend(load_records(data_dir, *SYNTHETIC_TRAIN))
         records.extend(load_records(data_dir, *FORMS_TRAIN))
+        records.extend(load_records(data_dir, *PASSAGES_TRAIN))
     if leave_out_fold is not None:
         records = [record for record in records if fold_of(record) != leave_out_fold]
     if train_fraction < 1.0:

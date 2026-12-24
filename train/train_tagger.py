@@ -3,14 +3,14 @@ I-PERSON, B-LOC, I-LOC, B-ORG, I-ORG).
 
 Base model: FacebookAI/xlm-roberta-base unless --base-model names another, such as
 FacebookAI/xlm-roberta-large. Both are MIT licensed (stated on their Hugging Face model pages).
-Training data: WikiANN el train, elNER train (Greek news), data/synthetic_train.jsonl and the
-made-up forms of make_forms.py. The synthetic sentences and the forms don't say what is a place or
-organisation, so their tokens outside a name are only trained as "not a person". The ID spans of
-the synthetic sentences (AFM, AMKA, IBAN, PHONE, EMAIL) are among those: the rules find IDs. Each
-epoch gets an exact character-span F1 for names on WikiANN el validation and on elNER validation,
-and the mean of the two picks the epoch, so both count the same although WikiANN has about four
-times the sentences. With --without-elner, WikiANN validation alone picks it. Training stops after
-PATIENCE epochs without a gain. Needs a CUDA GPU.
+Training data: WikiANN el train, elNER train (Greek news), data/synthetic_train.jsonl, the made-up
+forms of make_forms.py and the passages of make_passages.py, real decisions with made-up names. The
+last three don't say what is a place or organisation, so their tokens outside a name are only
+trained as "not a person". The ID spans of the synthetic sentences (AFM, AMKA, IBAN, PHONE, EMAIL)
+are among those: the rules find IDs. Each epoch gets an exact character-span F1 for names on
+WikiANN el validation and on elNER validation, and the mean of the two picks the epoch, so both
+count the same although WikiANN has about four times the sentences. With --without-elner, WikiANN
+validation alone picks it. Training stops after PATIENCE epochs without a gain. Needs a CUDA GPU.
 
 WikiANN and elNER put spaces around punctuation marks, so spacing.py takes them out in
 NATURAL_SPACING_SHARE of their sentences. That includes validation, so its F1 can't be compared
@@ -28,7 +28,7 @@ in one of the three forms per epoch. Validation stays cased.
 micro-batches of BATCH_SIZE / N with one optimizer step per batch, so the step count and the
 learning-rate schedule stay the same; xlm-roberta-large needs 4 to stay within 12 GB of GPU memory.
 
---without-elner leaves out elNER and --without-synthetic the synthetic sentences and the forms.
+--without-elner leaves out elNER, --without-synthetic the synthetic sentences, forms and passages.
 --train-fraction uses a seeded sample of the training records (for a learning curve) and --seed
 seeds Python's and torch's random generators. --leave-out-fold K (0 to 4, with --without-elner and
 --without-synthetic) leaves one fifth of the WikiANN training records out, to score them with a
@@ -120,7 +120,7 @@ def fraction(text: str) -> float:
 
 def respace(records: list[dict], rng: random.Random) -> list[dict]:
     """natural_spacing on NATURAL_SPACING_SHARE of the records that have places and organisations.
-    The synthetic sentences and the forms don't, and have their own spacing."""
+    The synthetic sentences, forms and passages don't, and have their own spacing."""
     return [
         natural_spacing(record, rng)
         if "places_and_organisations" in record and rng.random() < NATURAL_SPACING_SHARE
@@ -262,7 +262,7 @@ def main() -> None:
     parser.add_argument(
         "--without-synthetic",
         action="store_true",
-        help="leave out the synthetic sentences and forms",
+        help="leave out the synthetic sentences, the forms and the passages",
     )
     parser.add_argument(
         "--train-fraction",
