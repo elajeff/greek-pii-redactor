@@ -21,6 +21,16 @@ LONE_QUOTE = re.compile(r'(?<![^ ])"(?![^ ])')
 GLUED_INITIAL_SHARE = 0.25
 
 
+def shift_spans(spans: list[list], removed: set[int]) -> list[list]:
+    """The spans of a text after the characters at these positions are taken out of it."""
+    positions = sorted(removed)
+    # An offset moves left by the number of characters taken out before it.
+    return [
+        [start - bisect_left(positions, start), end - bisect_left(positions, end), kind]
+        for start, end, kind in spans
+    ]
+
+
 def natural_spacing(record: dict, rng: random.Random) -> dict:
     """The record with normal spacing and its spans moved to match. Hyphens and initials are only
     closed up inside a person's name, initials in GLUED_INITIAL_SHARE of the calls."""
@@ -38,14 +48,8 @@ def natural_spacing(record: dict, rng: random.Random) -> dict:
             removed |= {match.start(1), match.start(2)}
         if glue_initials:
             removed |= {match.start(1) for match in SPACE_AFTER_INITIAL.finditer(text, start, end)}
-    positions = sorted(removed)
-    # An offset moves left by the number of spaces taken out before it.
     moved = {
-        key: [
-            [start - bisect_left(positions, start), end - bisect_left(positions, end), kind]
-            for start, end, kind in record[key]
-        ]
-        for key in ("spans", "places_and_organisations")
+        key: shift_spans(record[key], removed) for key in ("spans", "places_and_organisations")
     }
     spaced = "".join(character for index, character in enumerate(text) if index not in removed)
     return {**record, "text": spaced, **moved}

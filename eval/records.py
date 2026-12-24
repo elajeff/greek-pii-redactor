@@ -31,6 +31,10 @@ SYNTHETIC_TRAIN = (
     "synthetic_train.jsonl",
     "python eval/make_synthetic.py --seed 11 --split train --count 2000",
 )
+FORMS_TRAIN = (
+    "forms_train.jsonl",
+    "python train/download_form_words.py, then python train/make_forms.py",
+)
 SYNTHETIC_TEST = (
     "synthetic_test.jsonl",
     "python eval/make_synthetic.py --seed 7 --split test --count 2000",
@@ -63,6 +67,7 @@ def training_records(
         records.extend(load_records(data_dir, *ELNER_TRAIN))
     if not without_synthetic:
         records.extend(load_records(data_dir, *SYNTHETIC_TRAIN))
+        records.extend(load_records(data_dir, *FORMS_TRAIN))
     if leave_out_fold is not None:
         records = [record for record in records if fold_of(record) != leave_out_fold]
     if train_fraction < 1.0:
