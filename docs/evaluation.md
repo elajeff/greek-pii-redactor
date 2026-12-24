@@ -223,7 +223,7 @@ The tagger gave the same counts on the GPU and on the CPU, and so did the rules 
 
 ## Test data and licences
 
-`eval/make_synthetic.py` writes invented Greek and English sentences with labelled names and IDs, about three quarters of them Greek. Landlines get the area code of one of 15 Greek cities and towns from the EETT numbering plan. The same seed gives the same file, and train and test use different names and sentence templates. `eval/download_ner.py` downloads real Greek text with person, place and organisation labels into `data/`, and `eval/download_names.py` the Wiktionary case tables of Greek names. Nothing from these datasets is stored in the repo, and the weights are on Hugging Face, not in the repo.
+`eval/make_synthetic.py` writes invented Greek and English sentences with labelled names and IDs, about three quarters of them Greek. Landlines get the area code of one of 15 Greek cities and towns from the EETT numbering plan. The same seed gives the same file, and train and test use different names and sentence templates. `eval/download_ner.py` downloads real Greek text with person, place and organisation labels into `data/`, and `eval/download_names.py` the Wiktionary case tables of Greek names. `train/download_form_words.py` gets the word lists that fill the made-up forms the tagger trains on. Nothing from these datasets is stored in the repo, and the weights are on Hugging Face, not in the repo.
 
 | Data or model | Used for | Licence on its own page |
 | --- | --- | --- |
@@ -231,6 +231,8 @@ The tagger gave the same counts on the GPU and on the CPU, and so did the rules 
 | [nmpartzio/elNER](https://github.com/nmpartzio/elNER) (elNER4) | training and testing | none stated in the repo |
 | [Universal NER Greek](https://github.com/UniversalNER/UNER_Greek_GDT) | testing | none stated in the repo; the [v2 paper](https://arxiv.org/abs/2604.12744) says all annotations are CC BY-SA 4.0, and the text is from [UD_Greek-GDT](https://github.com/UniversalDependencies/UD_Greek-GDT), CC BY-NC-SA 3.0 |
 | [Diavgeia](https://diavgeia.gov.gr) decisions, the 50 in `eval/diavgeia_set.json` | testing | published open government data |
+| [Diavgeia](https://diavgeia.gov.gr/opendata) lists of job titles, public bodies, goods and places | training, as words in the made-up forms | published open government data |
+| [ESCO](https://esco.ec.europa.eu) v1.0.9 occupation titles in Greek, without the parts in brackets | training, as words in the made-up forms | free reuse for any purpose, as its [FAQ](https://esco.ec.europa.eu/en/about-esco/faq) states. This service uses the ESCO classification of the European Commission. |
 | Greek Wiktionary, through the [kaikki.org](https://kaikki.org/elwiktionary/rawdata.html) extract | the name forms in `--names-dir`, and checking the inflection rules | Wiktionary text is CC BY-SA 4.0; the kaikki.org page names no other licence |
 | [FacebookAI/xlm-roberta-large](https://huggingface.co/FacebookAI/xlm-roberta-large) | base model of the published tagger | MIT |
 | [FacebookAI/xlm-roberta-base](https://huggingface.co/FacebookAI/xlm-roberta-base) | base model of the older published version and the training script's default | MIT |
