@@ -26,23 +26,15 @@ For example, `.\.venv\Scripts\python.exe train/train_tagger.py --out C:\Users\yo
 
 The weights stay outside the repo. For the model behind the scores in this repo, download the [published tagger](https://huggingface.co/elajeff/greek-pii-redactor-ner) and pass its folder to `--model-dir` of the eval scripts, the CLI and the proxy. Training on a GPU isn't exactly repeatable, so running the command above again gives a slightly different model.
 
-The published model comes from that command, run before these changes:
-
-- the tagger learns places and organisations too, not only names
-- the scored and saved weights are a moving average
-- each micro-batch is weighted by its labelled tokens, where before each counted the same
-- the synthetic landlines have real area codes
-- most WikiANN and elNER sentences have normal spacing around punctuation
-- the tagger trains on made-up forms and tables too
-- it also trains on passages from real decisions, with made-up names
+I changed the scripts that make the forms and the passages a little after training the published model, so they write other names and forms of the same kinds than the ones it saw.
 
 ## Base or large
 
-I trained three seeds each of xlm-roberta-base (learning rate 3e-5, the best of four tried) and xlm-roberta-large (1e-5, the better of two), all before the changes listed under [Training](#training). Mean validation F1, over the WikiANN and elNER validation splits, was 0.930 for base and 0.951 for large, and every large seed scored above every base seed. Large costs size and speed: 2.1 GB against 1.1 GB, and in one CPU run on the 2000 WikiANN test sentences 172 s against 53 s (seed 3 of each). The published model is large with seed 3, the seed with the highest score, trained again with `--caps-share 0.25` so that it leaks fewer names written in capitals (see [the leak counts](evaluation.md#leaks)).
+I trained three seeds each of xlm-roberta-base (learning rate 3e-5, the best of four tried) and xlm-roberta-large (1e-5, the better of two), all on WikiANN, elNER and synthetic sentences only, without the averaged weights, the normal spacing, the places and organisations, the forms or the passages. Mean validation F1, over the WikiANN and elNER validation splits, was 0.930 for base and 0.951 for large, and every large seed scored above every base seed. Large costs size and speed: 2.1 GB against 1.1 GB, and in one CPU run on the 2000 WikiANN test sentences 172 s against 53 s (seed 3 of each). The published model is large with seed 3, the seed with the highest score, trained once with everything under [Training](#training).
 
 ## What the synthetic sentences add
 
-`python eval/tagger_errors.py --model-dir <seed 1> <seed 2> <seed 3>`, once for taggers trained with `train/train_tagger.py --without-elner --lowercase-share 0 --seed N` and once for `--without-elner --without-synthetic --lowercase-share 0 --seed N`. They were trained before those changes too. Mean over the three seeds, standard deviation in brackets. The probes edit the Greek names in the synthetic test file: lowercase the name, keep only the surname of a two-word name, or drop the article before it.
+`python eval/tagger_errors.py --model-dir <seed 1> <seed 2> <seed 3>`, once for taggers trained with `train/train_tagger.py --without-elner --lowercase-share 0 --seed N` and once for `--without-elner --without-synthetic --lowercase-share 0 --seed N`. They were trained on the older data too. Mean over the three seeds, standard deviation in brackets. The probes edit the Greek names in the synthetic test file: lowercase the name, keep only the surname of a two-word name, or drop the article before it.
 
 | | WikiANN + synthetic | WikiANN only |
 | --- | --- | --- |

@@ -47,7 +47,7 @@ jobs:
       # It runs before torch is installed, as the onnx extra does without it.
       - name: Find a name with the 8-bit ONNX model
         run: |
-          hf download elajeff/greek-pii-redactor-ner-onnx --revision 94341b5b2a1c6a1e60b957f699534c614f97fcb5 --local-dir tagger-onnx
+          hf download elajeff/greek-pii-redactor-ner-onnx --revision b79b0441cc75f02ce72cf4b0fbc30b7d7c0aa05b --local-dir tagger-onnx
           echo 'Ο Νίκος Παπαδόπουλος ήρθε.' > onnx.txt
           greek-pii-redactor redact onnx.txt --model-dir tagger-onnx | tee out.txt
           grep -q '\[PERSON_1\]' out.txt
