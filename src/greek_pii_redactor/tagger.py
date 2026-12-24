@@ -4,6 +4,7 @@ Runs the PyTorch weights, or their 8-bit ONNX export (see eval/onnx_tagger.py), 
 torch. torch and onnxruntime are imported where they are used: an install may have only one of them.
 """
 
+import re
 from collections.abc import Callable
 from pathlib import Path
 
@@ -18,8 +19,13 @@ from transformers import (
 from greek_pii_redactor import ONNX_FILE
 from greek_pii_redactor.rules import Span, whole_words
 
+# A model may have more labels after these (places, organisations). They count as not a name.
 LABELS = ("O", "B-PERSON", "I-PERSON")
 OUTSIDE, BEGIN, INSIDE = range(len(LABELS))
+# Picked on 260 Diavgeia decisions I read by hand. A higher one misses more names, a lower one
+# hides more words that aren't names.
+NAME_CUTOFF = 0.5
+WORD = re.compile(r"[^\W\d_]+")
 # The longest input xlm-roberta takes, special tokens included.
 WINDOW_LENGTH = 512
 # A longer text is cut into windows that share this many tokens, so a token near the edge of one
@@ -53,13 +59,30 @@ def decode_spans(offsets: list[tuple[int, int]], labels: list[int]) -> list[Span
     return spans
 
 
+def label_pieces(text: str, sums: dict[tuple[int, int], np.ndarray]) -> list[int]:
+    """One label per piece, in the order of sums. The pieces of a word are judged together, on
+    their name probability averaged over the word's letters."""
+    share = np.zeros(len(text))
+    for (start, end), summed in sums.items():
+        share[start:end] = summed[[BEGIN, INSIDE]].sum() / summed.sum()
+    for word in WORD.finditer(text):
+        share[word.start() : word.end()] = share[word.start() : word.end()].mean()
+    labels = []
+    for (start, end), summed in sums.items():
+        if share[start:end].max() <= NAME_CUTOFF:
+            labels.append(OUTSIDE)
+        else:
+            labels.append(BEGIN if summed[BEGIN] >= summed[INSIDE] else INSIDE)
+    return labels
+
+
 def tag_windows(
     tokenizer: PreTrainedTokenizerFast,
     texts: list[str],
     score_windows: Callable[[dict], np.ndarray],
 ) -> list[list[Span]]:
     """score_windows takes a batch of tokenized windows and returns their logits, shaped (windows,
-    tokens, labels). A token in two windows gets one label, from both windows' probabilities."""
+    tokens, labels). A token in two windows counts once, with both windows' probabilities."""
     encoded = tokenizer(
         texts,
         truncation=True,
@@ -94,9 +117,9 @@ def tag_windows(
 
     found = []
     for text, sums in zip(texts, token_sums, strict=True):
-        # The largest sum is also the largest mean.
-        labels = [int(summed.argmax()) for summed in sums.values()]
-        # Labels are per token, so a span can stop inside a word.
+        labels = label_pieces(text, sums)
+        # A later piece labelled B splits a word into two spans, and a piece that reaches into a
+        # second word can end a span inside it. whole_words widens and joins these.
         found.append(whole_words(text, decode_spans(list(sums), labels)))
     return found
 

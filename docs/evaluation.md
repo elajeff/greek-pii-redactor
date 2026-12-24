@@ -80,6 +80,8 @@ The score also counts what gets hidden outside every labelled span. The tagger h
 
 Most decisions are longer than the 512 tokens the tagger can read at once, so it reads them in windows that share 128 tokens, and a token in two windows gets its label from the average of both. It used to read 128 tokens at a time and hide a word if any window took it for a name, which gave 309 / 13 / 20 on the names here and 38 wrongly hidden ones. I picked the new window sizes on other decisions, not on these 50.
 
+The tagger reads a word in pieces. The word is hidden when its probability of being a name, averaged over its letters, is above 0.5. I picked that cut-off on 260 other decisions.
+
 ## Leaks
 
 An exact-span score counts a name found with the wrong boundary as missed, even when all of it gets redacted. What matters for privacy is whether any part of a name still reaches the LLM. `eval/leaks.py` takes the spans `redact` replaces and looks at the letters and digits of each labelled span: all of them redacted is hidden, some is a partial leak, none is a full leak. It prints every leak with the characters left visible.
