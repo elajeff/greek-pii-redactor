@@ -32,6 +32,35 @@ I changed the scripts that make the forms and the passages a little after traini
 
 I trained three seeds each of xlm-roberta-base (learning rate 3e-5, the best of four tried) and xlm-roberta-large (1e-5, the better of two), all on WikiANN, elNER and synthetic sentences only, without the averaged weights, the normal spacing, the places and organisations, the forms or the passages. Mean validation F1, over the WikiANN and elNER validation splits, was 0.930 for base and 0.951 for large, and every large seed scored above every base seed. Large costs size and speed: 2.1 GB against 1.1 GB, and in one CPU run on the 2000 WikiANN test sentences 172 s against 53 s (seed 3 of each). The published model is large with seed 3, the seed with the highest score, trained once with everything under [Training](#training).
 
+## Names that are also common words
+
+Some Greek names are ordinary words too, like Φωτιά (fire) and Κλάδος (branch), and the published tagger misses them more often than other surnames. I tried to fix that by changing the training text. It worked on those names, but the new tagger also hid more words that aren't names, so I didn't publish it.
+
+`train/common_names.json` lists 144 of these names. Wiktionary has each one as a name and as a noun or adjective, and in the training text it stands outside people's names at least 5 times, and at least twice as often as in them. That counts places too, like Σπάρτα. `train/swap_common_names.py` puts 68 of them into people's names in the training text, in the same case and gender, at most 20 times each and never more often than the word stands outside them. The other 76 are kept back. 54 of those are never a person's name in the training text, and the test uses the 48 of them that are surnames, to see if the tagger learns more than the words it was given.
+
+```powershell
+.\.venv\Scripts\python.exe eval/download_names.py
+.\.venv\Scripts\python.exe train/swap_common_names.py --out data/common_names
+.\.venv\Scripts\python.exe train/train_tagger.py --data-dir data/common_names --base-model FacebookAI/xlm-roberta-large --grad-accumulation 4 --learning-rate 1e-5 --caps-share 0.25 --seed 3 --out C:\Users\you\weights\common-names
+.\.venv\Scripts\python.exe eval/download_diavgeia.py --set eval/common_names_set.json --out data/diavgeia_common_names
+.\.venv\Scripts\python.exe eval/common_names.py --docs data/diavgeia_common_names/txt --model-dir C:\Users\you\weights\xlmr-person C:\Users\you\weights\common-names
+```
+
+`eval/common_names.py` takes 252 places in 225 newer decisions where a signer or payee from Diavgeia's own record is named, and puts a common-word surname and a plain one in the same place. Two of the 252 turned out to be a public body entered as the signer. It also counts how often the 144 words are hidden outside people's names in Universal NER, WikiANN test and elNER test, as written and in capitals. The other rows are `eval/evaluate.py` as written, on all of Universal NER and 2000 sentences each of the other two, and `eval/score_diavgeia.py` on the 50 decisions. I set the limits before training:
+
+| | Published | Retrained | Limit |
+| --- | --- | --- | --- |
+| Kept-back surnames hidden (48) | 94.5% | 96.6% | a bigger gain than plain surnames, with the whole 95% interval above 0 |
+| Plain surnames in the same places | 99.0% | 99.1% | |
+| Swapped-in surnames hidden (59 of the 68 words) | 93.3% | 98.3% | |
+| The 144 words hidden outside people's names | 9 of 3240 | 10 of 3240 | at most 0.5 points more |
+| Names found, three public test sets | 2286 | 2285 | at least 2275 |
+| Wrong hits there | 166 | 163 | at most 174 |
+| Names hidden, 50 decisions | 338 of 342 | 339 of 342 | at least 336 |
+| Hidden there without being a name | 16 | 29 | at most 18 |
+
+The kept-back surnames gained 1.9 points more than the plain ones (95% interval over the words: 0.5 to 3.6). The last limit was about the names in the records of the newer decisions: both taggers hid the same ones. But 29 is over its limit, so the published tagger stays. None of the 29 contains one of the 144 words, and I trained once, so I can't say if the swaps caused them or if another run would differ as much anyway. The retrained tagger saw the forms and passages of the published one and another random draw of the swaps, so the commands above put the same words into other names.
+
 ## What the synthetic sentences add
 
 `python eval/tagger_errors.py --model-dir <seed 1> <seed 2> <seed 3>`, once for taggers trained with `train/train_tagger.py --without-elner --lowercase-share 0 --seed N` and once for `--without-elner --without-synthetic --lowercase-share 0 --seed N`. They were trained on the older data too. Mean over the three seeds, standard deviation in brackets. The probes edit the Greek names in the synthetic test file: lowercase the name, keep only the surname of a two-word name, or drop the article before it.

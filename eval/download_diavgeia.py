@@ -1,7 +1,8 @@
 """Downloads the Diavgeia decisions listed in a set file and turns them into text.
 
 The default set is diavgeia_set.json, the 50 decisions that score_diavgeia.py scores.
-train/diavgeia_passages.json is the other one, the 187 that train/make_passages.py uses.
+train/diavgeia_passages.json has the 187 that train/make_passages.py uses, and
+common_names_set.json the 225 that common_names.py uses.
 
 Needs pdftotext (poppler) on the PATH. A public body can replace a decision with a corrected one
 under the same ADA code, so each PDF comes from https://diavgeia.gov.gr/doc/v/<version>.
