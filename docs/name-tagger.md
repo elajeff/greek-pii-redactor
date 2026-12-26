@@ -61,6 +61,27 @@ Some Greek names are ordinary words too, like Φωτιά (fire) and Κλάδος
 
 The kept-back surnames gained 1.9 points more than the plain ones (95% interval over the words: 0.5 to 3.6). The last limit was about the names in the records of the newer decisions: both taggers hid the same ones. But 29 is over its limit, so the published tagger stays. None of the 29 contains one of the 144 words, and I trained once, so I can't say if the swaps caused them or if another run would differ as much anyway. The retrained tagger saw the forms and passages of the published one and another random draw of the swaps, so the commands above put the same words into other names.
 
+## Company names hidden as people
+
+On the 260 decisions I read by hand, the published tagger hides 4203 words of names and 63 that have nothing to do with one. 24 of the 63 stand near a company. In the made-up forms, 80 of 100 companies have a person in their name and an invented brand is always in Latin letters, so a Greek word before ΑΕ or ΟΕ is mostly a surname there. In the passages from real decisions, a name comes right before ΟΕ or ΕΕ in 12 of 27 places and before the other legal forms in 5 of 30.
+
+I changed only the companies in the forms: a person in 70% of the partnerships and 30% of the others, invented Greek brands like ΜΑΛΟΔΟΜΗ, and legal forms written out. Then I trained once with the command under [Training](#training). The retrained tagger hides 10 wrong words near a company instead of 24. In 103 places where a real decision has a company, it hides 20% of invented Greek names instead of 43%, but also fewer surnames, 71% instead of 77%. Wrong words elsewhere went from 39 to 54, so on its own it's no better.
+
+Averaging the probabilities of the two taggers did better: 4210 words of names and 46 wrong ones on the 260 decisions. With a cutoff of 0.4 instead of 0.5 the average hid 82 wrong ones, over my limit of 50. At 0.5 it missed a different limit, also set before training. On the WikiANN and elNER validation sentences it leaves 150 of 4215 names fully visible, and the limit was the published tagger's 145. I ran the final test on the average anyway, with its limits unchanged:
+
+| | Published | Average of both | Limit |
+| --- | --- | --- | --- |
+| Names in the records of 300 newer decisions | 421 of 426 | 423 of 426 | at least 421 |
+| Words there that aren't names and that only this one hides | 67 | 70 | fewer than the published tagger |
+| Names hidden, 50 decisions | 338 of 342 | 339 of 342 | at least 338 |
+| Hidden there without being a name | 16 | 17 | at most 16 |
+| Names found, three public test sets | 2286 | 2294 | at least 2281 |
+| Wrong hits there | 166 | 150 | at most 166 |
+
+Two limits are missed, so the published tagger stays. In the second row I judged the 150 words that only one of the two hides, without seeing which. One decision whose PDF text comes out in the wrong letters, like Φσηνηππία for Φωτοτυπία, has 53 of the average's 70 and 30 of the published tagger's 67. Without it the average has 17 and the published tagger 37, but I only split it that way after seeing the result. The average also runs two models on every text.
+
+The changed forms and the averaging aren't in the repo, and neither are the 260 and the 300 decisions, so these numbers can't be rerun from it.
+
 ## What the synthetic sentences add
 
 `python eval/tagger_errors.py --model-dir <seed 1> <seed 2> <seed 3>`, once for taggers trained with `train/train_tagger.py --without-elner --lowercase-share 0 --seed N` and once for `--without-elner --without-synthetic --lowercase-share 0 --seed N`. They were trained on the older data too. Mean over the three seeds, standard deviation in brackets. The probes edit the Greek names in the synthetic test file: lowercase the name, keep only the surname of a two-word name, or drop the article before it.
