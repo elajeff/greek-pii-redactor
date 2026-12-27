@@ -30,11 +30,11 @@ def load_name_detector(model_dir: Path | None) -> Callable[[str], list[Span]] | 
     if model_dir is None:
         print(NAMES_NOT_REDACTED, file=sys.stderr)
         return None
+    extra = "onnx" if (model_dir / ONNX_FILE).is_file() else "tagger"
+    repo = "greek-pii-redactor-ner-onnx" if extra == "onnx" else "greek-pii-redactor-ner"
+    download = f"Download it with: hf download elajeff/{repo} --local-dir {model_dir}"
     if not model_dir.is_dir():
-        raise SystemExit(
-            f"{model_dir} not found. Download it with: "
-            f"hf download elajeff/greek-pii-redactor-ner --local-dir {model_dir}"
-        )
+        raise SystemExit(f"{model_dir} not found. {download}")
     # Imported here so commands that don't need names work without the model packages installed.
     # Without torch, importing transformers warns that models won't be available; the ONNX one is.
     os.environ.setdefault("TRANSFORMERS_NO_ADVISORY_WARNINGS", "1")
@@ -43,9 +43,13 @@ def load_name_detector(model_dir: Path | None) -> Callable[[str], list[Span]] | 
 
         return load_tagger(model_dir)
     except ImportError as error:
-        extra = "onnx" if (model_dir / ONNX_FILE).is_file() else "tagger"
         raise SystemExit(
             f"{error.msg}. Install the tagger dependencies: pip install greek-pii-redactor[{extra}]"
+        ) from error
+    # Each library has its own error for a missing or damaged file, most of them plain Exceptions.
+    except Exception as error:
+        raise SystemExit(
+            f"Cannot load the tagger in {model_dir}. {download}\n{type(error).__name__}: {error}"
         ) from error
 
 
@@ -64,14 +68,21 @@ def load_names_dir(names_dir: Path | None) -> Names | None:
         raise SystemExit(
             f"{error.msg}. Install the names dependencies: pip install greek-pii-redactor[names]"
         ) from error
+    # A damaged pickle can raise almost anything.
+    except Exception as error:
+        raise SystemExit(
+            f"Cannot load {names_dir}. {build}\n{type(error).__name__}: {error}"
+        ) from error
 
 
 def run_redact(args: argparse.Namespace) -> None:
     mapping_path = args.mapping or args.file.with_name(f"{args.file.name}.mapping.json")
-    mapping_exists = f"{mapping_path} already exists: it is not overwritten. Use --mapping."
     if mapping_path.exists():
-        raise SystemExit(mapping_exists)
+        raise SystemExit(f"{mapping_path} already exists: it is not overwritten. Use --mapping.")
     text = read_text(args.file)
+    # Checked before the tagger runs, which is slow on a long file.
+    if not mapping_path.parent.is_dir():
+        raise SystemExit(f"Cannot write {mapping_path}: {mapping_path.parent} is not a folder")
     detect_names = load_name_detector(args.model_dir)
     try:
         redacted, placeholders = redact(text, detect_names)
@@ -81,8 +92,8 @@ def run_redact(args: argparse.Namespace) -> None:
     try:
         with mapping_path.open("x", encoding="utf-8") as file:
             file.write(mapping)
-    except FileExistsError as error:
-        raise SystemExit(mapping_exists) from error
+    except OSError as error:
+        raise SystemExit(f"Cannot write {mapping_path}: {error.strerror}") from error
     print(redacted, end="")
 
 
