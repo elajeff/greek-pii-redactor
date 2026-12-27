@@ -603,6 +603,21 @@ def test_overlapping_name_spans_become_one(spans: list[tuple[int, int]]) -> None
     assert placeholders["[PERSON_1]"][0]["text"] == "Νίκος Παπαδόπουλος"
 
 
+@pytest.mark.parametrize(
+    "span, expected",
+    [
+        (Span(1, 7, "PERSON"), "Ο [PERSON_1] ήρθε."),
+        (Span(1, 2, "PERSON"), "Ο Νίκο ήρθε."),
+        (Span(2, 6, "PER"), "Ο [PERSON_1] ήρθε."),
+    ],
+    ids=["spaces around the name", "only a space", "other label"],
+)
+def test_spans_of_any_name_detector_are_trimmed_and_become_people(
+    span: Span, expected: str
+) -> None:
+    assert redact("Ο Νίκο ήρθε.", lambda _: [span])[0] == expected
+
+
 def test_text_that_already_has_a_placeholder_is_refused() -> None:
     with pytest.raises(ValueError, match="already contains"):
         redact("Στείλτε το στον [PERSON_1].")
