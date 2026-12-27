@@ -289,7 +289,6 @@ def main() -> None:
             without_elner=without_elner,
             without_synthetic=setup["without_synthetic"],
             train_fraction=setup["train_fraction"],
-            leave_out_fold=setup.get("leave_out_fold"),
         )
         seen = seen_names(train)
         tag = load_tagger(model_dir)

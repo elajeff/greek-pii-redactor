@@ -95,6 +95,6 @@ The changed forms and the averaging aren't in the repo, and neither are the 260 
 
 The synthetic sentences don't change the WikiANN score and teach the tagger lowercase names and surnames on their own. The probes are edits of the generator's own sentences, so they likely favour the tagger trained on the generator's sentences.
 
-`eval/tagger_errors.py` also prints the errors split into wrong boundary, missed and extra, with examples, and recall on names seen and not seen in each model's training data, and how many labelled names have characters the tagger did not cover. `eval/label_flags.py` lists WikiANN labels a trained tagger disagrees with, for checking by hand.
+`eval/tagger_errors.py` also prints the errors split into wrong boundary, missed and extra, with examples, and recall on names seen and not seen in each model's training data, and how many labelled names have characters the tagger did not cover.
 
 Within WikiANN and elNER, `download_ner.py` keeps exact sentence matches in the earliest split.
