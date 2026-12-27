@@ -141,6 +141,13 @@ def test_placeholders_are_shared_across_calls() -> None:
     assert list(placeholders) == ["[EMAIL_1]", "[EMAIL_2]"]
 
 
+def test_a_new_placeholder_never_takes_the_number_of_an_earlier_one() -> None:
+    earlier = {"[PHONE_2]": [{"text": "6912345678"}]}
+    redacted, placeholders = redact("Τηλ. 6987654321.", None, earlier)
+    assert redacted == "Τηλ. [PHONE_3]."
+    assert restore("[PHONE_2] [PHONE_3]", placeholders) == "6912345678 6987654321"
+
+
 @pytest.mark.parametrize(
     "text, expected",
     [

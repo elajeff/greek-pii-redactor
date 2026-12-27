@@ -259,10 +259,11 @@ class Redactor:
         # name has no lookup key because same_person compares stems.
         self._people: list[str] = []
         self._ids_by_key: dict[tuple[str, str], str] = {}
-        self._counts = dict.fromkeys(KINDS, 0)
+        self._last_numbers = dict.fromkeys(KINDS, 0)
         for known, forms in self.placeholders.items():
-            kind = known[1 : known.index("_")]
-            self._counts[kind] += 1
+            kind, number = known.strip("[]").split("_")
+            # Not a count: the caller may have dropped some of an earlier call's placeholders.
+            self._last_numbers[kind] = max(self._last_numbers[kind], int(number))
             if kind == "PERSON":
                 self._people.append(known)
             else:
@@ -301,8 +302,8 @@ class Redactor:
                 key = (span.kind, id_key(span.kind, surface))
                 placeholder = self._ids_by_key.get(key)
             if placeholder is None:
-                self._counts[span.kind] += 1
-                placeholder = f"[{span.kind}_{self._counts[span.kind]}]"
+                self._last_numbers[span.kind] += 1
+                placeholder = f"[{span.kind}_{self._last_numbers[span.kind]}]"
                 self.placeholders[placeholder] = []
                 if span.kind == "PERSON":
                     self._people.append(placeholder)
