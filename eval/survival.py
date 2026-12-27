@@ -24,10 +24,10 @@ from records import (
     MODEL_DIR_HELP,
     SYNTHETIC_TEST,
     load_records,
-    require_model_dir,
     seeded_sample,
 )
 
+from greek_pii_redactor.cli import load_name_detector
 from greek_pii_redactor.redact import KINDS, redact, restore
 
 # No example token here: a model given one copies it as its whole answer.
@@ -50,14 +50,7 @@ def main() -> None:
     file_name, command = SYNTHETIC_TEST
     records = load_records(args.data_dir, file_name, command)
 
-    detect_names = None
-    if args.model_dir:
-        require_model_dir(args.model_dir)
-        # Imported here so the script runs without torch and transformers installed.
-        from greek_pii_redactor.tagger import load_tagger
-
-        detect_names = load_tagger(args.model_dir)
-
+    detect_names = load_name_detector(args.model_dir)
     sample = seeded_sample(records, args.count, args.seed, args.data_dir / file_name)
 
     sent: Counter[str] = Counter()

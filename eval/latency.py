@@ -23,10 +23,10 @@ from records import (
     MODEL_DIR_HELP,
     SYNTHETIC_TEST,
     load_records,
-    require_model_dir,
     seeded_sample,
 )
 
+from greek_pii_redactor.cli import load_name_detector
 from greek_pii_redactor.proxy import create_app
 from greek_pii_redactor.rules import Span
 
@@ -87,8 +87,7 @@ def main() -> None:
     args = parser.parse_args()
     file_name, command = SYNTHETIC_TEST
     records = load_records(args.data_dir, file_name, command)
-    if args.model_dir:
-        require_model_dir(args.model_dir)
+    detect_names = load_name_detector(args.model_dir)
 
     sample = seeded_sample(records, args.count, args.seed, args.data_dir / file_name)
     texts = [record["text"] for record in sample]
@@ -96,10 +95,7 @@ def main() -> None:
     print(f"{args.count} requests, seed {args.seed}, added time per request (proxy minus direct)")
     report("IDs only", asyncio.run(added_milliseconds(texts, None)))
     if args.model_dir:
-        # Imported here so the script runs without torch and transformers installed.
-        from greek_pii_redactor.tagger import load_tagger
-
-        report("with tagger", asyncio.run(added_milliseconds(texts, load_tagger(args.model_dir))))
+        report("with tagger", asyncio.run(added_milliseconds(texts, detect_names)))
     print("single run on this machine, not a benchmark")
 
 

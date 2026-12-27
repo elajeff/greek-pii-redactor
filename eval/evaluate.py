@@ -182,8 +182,8 @@ def sample_records(file_name: str, records: list[dict]) -> list[dict]:
 
 def run_detectors(
     detectors: dict[str, Detector], records: list[dict], kinds: tuple[str, ...]
-) -> tuple[dict[str, list[list[Span]]], dict[str, float]]:
-    """Prints each detector's scores; returns its predictions and wall time in seconds."""
+) -> dict[str, list[list[Span]]]:
+    """Prints each detector's scores and wall time; returns its predictions."""
     seconds = {}
     predictions_by_detector = {}
     for name, detect in detectors.items():
@@ -194,7 +194,9 @@ def run_detectors(
         seconds[name] = time.perf_counter() - started
         predictions_by_detector[name] = predictions
         print_scores(name, records, predictions, kinds)
-    return predictions_by_detector, seconds
+    times = ", ".join(f"{name} {s:.1f}" for name, s in seconds.items())
+    print(f"Wall time in seconds, single run on this machine, not a benchmark: {times}")
+    return predictions_by_detector
 
 
 def print_language_tables(
@@ -252,13 +254,11 @@ def main() -> None:
         records = sample_records(file_name, records)
         print(TABLE_HEADER)
         llm_names_not_in_text = 0
-        predictions_by_detector, seconds = run_detectors(detectors, records, kinds)
+        predictions_by_detector = run_detectors(detectors, records, kinds)
         if args.ollama_model:
             print(f"LLM names not in the text: {llm_names_not_in_text}")
         if "language" in records[0]:
             print_language_tables(file_name, records, predictions_by_detector, kinds)
-        times = ", ".join(f"{name} {s:.1f}" for name, s in seconds.items())
-        print(f"Wall time in seconds, single run on this machine, not a benchmark: {times}")
 
 
 if __name__ == "__main__":
