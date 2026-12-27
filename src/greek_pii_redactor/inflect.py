@@ -424,7 +424,6 @@ def accent_candidates(token: str) -> list[str]:
     # Lowercase, because the ending rules match lowercase; the caller puts the style back.
     word = token.lower()
     ends = [end for _, end in syllables(word, False)[-ACCENT_REACH:]]
-    # The mark goes on the last vowel of a diphthong, as in shift_accent.
     return [word[: end - 1] + ACCENT[word[end - 1]] + word[end:] for end in ends]
 
 

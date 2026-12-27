@@ -49,23 +49,17 @@ from greek_pii_redactor.rules import Span
 UPSTREAM_TIMEOUT_SECONDS = 120
 # Requests are redacted one at a time, so one huge body would hold up every request after it.
 MAX_BODY_BYTES = 2_000_000
+NUMBER_FIELDS = ("temperature", "top_p", "presence_penalty", "frequency_penalty")
+INTEGER_FIELDS = ("max_tokens", "max_completion_tokens", "seed", "n")
 ALLOWED_FIELDS = (
     "model",
     "messages",
-    "temperature",
-    "top_p",
-    "max_tokens",
-    "max_completion_tokens",
-    "seed",
     "stop",
-    "n",
-    "presence_penalty",
-    "frequency_penalty",
     "stream",
     "stream_options",
+    *NUMBER_FIELDS,
+    *INTEGER_FIELDS,
 )
-NUMBER_FIELDS = ("temperature", "top_p", "presence_penalty", "frequency_penalty")
-INTEGER_FIELDS = ("max_tokens", "max_completion_tokens", "seed", "n")
 STREAM_OPTIONS = ("include_usage", "include_obfuscation")
 ALLOWED_ROLES = ("system", "developer", "user", "assistant")
 ALLOWED_MESSAGE_KEYS = ("role", "content")

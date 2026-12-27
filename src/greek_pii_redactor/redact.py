@@ -506,9 +506,6 @@ def derive_form(
         candidates = nominative_candidates(forms, contexts, gender, True, names)
         for seen, readings in skip_shorter(candidates):
             fitting = [name for name in readings if fits_foreign_rule(seen, name)]
-            # Nothing filtered out means the first try already tried these readings.
-            if len(fitting) == len(readings):
-                continue
             form = agreed_form(seen, fitting, case, gender, after_title, inflect_name)
             if form is not None:
                 return form
