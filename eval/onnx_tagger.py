@@ -90,9 +90,7 @@ def main() -> None:
         for file_name, records in datasets:
             records = sample_records(file_name, records)
             print(TABLE_HEADER)
-            _, seconds = run_detectors(detectors, records, ("PERSON",))
-            times = ", ".join(f"{name} {s:.1f}" for name, s in seconds.items())
-            print(f"Wall time in seconds, single run on this machine, not a benchmark: {times}")
+            run_detectors(detectors, records, ("PERSON",))
 
 
 if __name__ == "__main__":

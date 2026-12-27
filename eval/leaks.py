@@ -67,9 +67,9 @@ from records import (
     UNER_ALL,
     WIKIANN_VALIDATION,
     load_records,
-    require_model_dir,
 )
 
+from greek_pii_redactor.cli import load_name_detector
 from greek_pii_redactor.inflect import strip_accents
 from greek_pii_redactor.redact import KINDS, spans_to_hide
 from greek_pii_redactor.rules import Span
@@ -357,9 +357,7 @@ def main() -> None:
     args = parser.parse_args()
     # Redirected output on Windows is cp1252, which cannot print the Greek leaks.
     sys.stdout.reconfigure(encoding="utf-8")
-    if args.model_dir:
-        require_model_dir(args.model_dir)
-
+    detect_names = load_name_detector(args.model_dir)
     uner = load_records(args.data_dir, *UNER_ALL)
     synthetic = load_records(args.data_dir, *SYNTHETIC_TEST)
     synthetic_greek = [record for record in synthetic if record["language"] == "el"]
@@ -402,12 +400,6 @@ def main() -> None:
         pairs = [edit_spans(record, kind, edit, rng) for record in synthetic]
         datasets.append((f"{SYNTHETIC_TEST[0]} {kind} {variant}", changed_spans_only(pairs, kind)))
 
-    detect_names = None
-    if args.model_dir:
-        # Imported here so the rules-only run works without torch and transformers installed.
-        from greek_pii_redactor.tagger import load_tagger
-
-        detect_names = load_tagger(args.model_dir)
     print(f"Names: {args.model_dir or 'none, rules only'}")
     for label, records in datasets:
         counts, outside_gold, leaks = count_leaks(records, detect_names)

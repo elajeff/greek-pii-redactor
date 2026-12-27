@@ -31,8 +31,9 @@ from pathlib import Path
 
 from leaks import hidden_characters, leak_outcome
 from ollama_chat import ask_model
-from records import MODEL_DIR_HELP, require_model_dir
+from records import MODEL_DIR_HELP
 
+from greek_pii_redactor.cli import load_name_detector
 from greek_pii_redactor.redact import KINDS, same_person, spans_to_hide
 from greek_pii_redactor.rules import Span
 
@@ -114,8 +115,6 @@ def main() -> None:
     which.add_argument("--presidio", action="store_true", help="score Presidio instead")
     parser.add_argument("--ollama-url", default="http://localhost:11434")
     args = parser.parse_args()
-    if args.model_dir:
-        require_model_dir(args.model_dir)
     documents = load_documents(args.docs, args.labels)
 
     if args.presidio:
@@ -125,14 +124,7 @@ def main() -> None:
         hide = build_presidio()
         names = "Presidio + spaCy el"
     else:
-        detect_names = None
-        names = args.model_dir or "none, rules only"
-        if args.model_dir:
-            # Imported here so the rules-only run works without torch and transformers installed.
-            from greek_pii_redactor.tagger import load_tagger
-
-            detect_names = load_tagger(args.model_dir)
-        elif args.ollama_model:
+        if args.ollama_model:
             # evaluate.py imports Presidio, as above.
             from evaluate import LLM_SEED, NAME_INSTRUCTION, persons_in_reply
 
@@ -148,6 +140,9 @@ def main() -> None:
                     LLM_CONTEXT_TOKENS,
                 )
                 return persons_in_reply(reply, text)[0]
+        else:
+            detect_names = load_name_detector(args.model_dir)
+            names = args.model_dir or "none, rules only"
 
         def hide(text: str) -> list[Span]:
             return spans_to_hide(text, detect_names)
