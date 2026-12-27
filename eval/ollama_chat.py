@@ -38,34 +38,11 @@ def ask_model(
     )
     try:
         with urllib.request.urlopen(request, timeout=REQUEST_TIMEOUT_SECONDS) as response:
-            raw_reply = response.read()
+            return json.load(response)["message"]["content"]
     except urllib.error.HTTPError as error:
-        detail = error.read().decode()
-        # Ollama answers 404 for an unknown URL too, so the body has to name the model.
-        if error.code == 404 and "model" in detail and "not found" in detail:
-            raise SystemExit(
-                f"Model {model} not found on {url}. Pull it: ollama pull {model}"
-            ) from error
+        # The body has the reason: a model that isn't pulled, or a request over num_ctx.
         raise SystemExit(
-            f"Ollama at {url} returned HTTP {error.code}: {detail}"
+            f"Ollama at {url} returned HTTP {error.code}: {error.read().decode()}"
         ) from error
     except OSError as error:
-        # urlopen wraps a connect timeout in URLError but lets a read timeout through bare.
-        timed_out = isinstance(error, TimeoutError) or (
-            isinstance(error, urllib.error.URLError) and isinstance(error.reason, TimeoutError)
-        )
-        if timed_out:
-            raise SystemExit(
-                f"Ollama at {url} did not answer within {REQUEST_TIMEOUT_SECONDS} s"
-            ) from error
-        raise SystemExit(f"Cannot reach Ollama at {url}: {error}") from error
-
-    unexpected = f"Ollama at {url} sent an unexpected reply"
-    try:
-        content = json.loads(raw_reply)["message"]["content"]
-    except (ValueError, KeyError, TypeError) as error:
-        # Not repr(error): for a body that isn't UTF-8 it holds the whole body.
-        raise SystemExit(f"{unexpected} ({type(error).__name__}: {error})") from error
-    if not isinstance(content, str):
-        raise SystemExit(f"{unexpected} (content is not a string)")
-    return content
+        raise SystemExit(f"No reply from Ollama at {url}: {error}") from error
