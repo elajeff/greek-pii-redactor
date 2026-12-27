@@ -212,10 +212,6 @@ def names_outside_ids(text: str, names: list[Span], ids: list[Span]) -> list[Spa
     uncovered = []
     for name in names:
         index = bisect_right(ids, name.start, key=lambda span: span.end)
-        if index == len(ids) or ids[index].start >= name.end:
-            uncovered.append(name)
-            continue
-
         start = name.start
         gaps = []
         while index < len(ids) and ids[index].start < name.end:
