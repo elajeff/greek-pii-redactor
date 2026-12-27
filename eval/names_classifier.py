@@ -61,7 +61,7 @@ def score_forward(held_out: list[dict], names: Names) -> dict[tuple, list[Forwar
             wiktionary = set(name[case])
             if not wiktionary:
                 continue
-            predicted, probability = names.predict(word, role, gender, case)
+            predicted, probability = names.ranked_forms(word, role, gender, case)[0]
             rules_right = inflect_name(word, gender, case, role == "surname") in wiktionary
             forward_scores[role, gender, case].append(
                 (predicted in wiktionary, probability, rules_right)
@@ -183,7 +183,7 @@ def print_checked_forms(names: Names) -> None:
     print("\nhand-checked forms (lexicon: the training names with the manual forms)")
     for word, role, gender, case, accepted in CHECKED_FORMS:
         rules = inflect_name(word, gender, case, surname_only=role == "surname")
-        predicted, probability = names.predict(word, role, gender, case)
+        predicted, probability = names.ranked_forms(word, role, gender, case)[0]
         listed = names.lookup(word, role, gender, case)
         if listed:
             lexicon = f"{'/'.join(listed)} {'ok' if set(listed) <= accepted else 'no'}"

@@ -143,7 +143,6 @@ def move_accent(word: str, first_name: bool, shift: int) -> str | None:
             letters[i] = DIAERESIS_LETTERS[letters[i]]
         else:
             letters[i] = strip_accents(letters[i])
-    # The mark goes on the last vowel of a diphthong, as in inflect.shift_accent.
     letters[new_end - 1] = ACCENT[letters[new_end - 1]]
     return "".join(letters)
 
@@ -256,8 +255,8 @@ class Names:
 
     def inflect_name(self, name: str, gender: str, case: str, surname_only: bool) -> str:
         """As inflect.inflect_name, with each token's form from the lexicon (the rules' form if it
-        is one of the listed ones, else the first) or, for a token not in it, from predict when it
-        is at least FORWARD_THRESHOLD sure, else from the rules."""
+        is one of the listed ones, else the first) or, for a token not in it, from ranked_forms when
+        it is at least FORWARD_THRESHOLD sure, else from the rules."""
         if case == "nominative":
             return name
         tokens = name.split()
@@ -270,7 +269,7 @@ class Names:
             if listed:
                 form = rules_form if rules_form in listed else listed[0]
             else:
-                form, probability = self.predict(capital, role, gender, case)
+                form, probability = self.ranked_forms(capital, role, gender, case)[0]
                 if probability < FORWARD_THRESHOLD:
                     form = rules_form
             inflected.append(written_like(form, token))
@@ -348,10 +347,6 @@ class Names:
         if is_female_surname(role, gender):
             return [form]
         return self.nominatives.get((form, role, gender, case))
-
-    def predict(self, token: str, role: str, gender: str, case: str) -> tuple[str, float]:
-        """The first of ranked_forms."""
-        return self.ranked_forms(token, role, gender, case)[0]
 
     def ranked_forms(
         self, token: str, role: str, gender: str, case: str

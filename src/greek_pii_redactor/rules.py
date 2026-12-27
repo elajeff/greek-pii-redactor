@@ -12,7 +12,6 @@ from typing import NamedTuple
 AFM_DIGITS = 9
 AMKA_DIGITS = 11
 AFM_MODULUS = 11
-IBAN_LENGTH = 27  # ISO 13616 length for Greece
 IBAN_MODULUS = 97
 LUHN_MODULUS = 10
 # Fullwidth Ａ-Ｚ and ａ-ｚ are A-Z and a-z this far up (Ａ is U+FF21).
@@ -190,8 +189,6 @@ def amka_is_valid(digits: str) -> bool:
 
 
 def iban_is_valid(iban: str) -> bool:
-    if len(iban) != IBAN_LENGTH:
-        return False
     rearranged = iban[4:] + iban[:4]
     as_digits = "".join(str(int(char, 36)) for char in rearranged)
     return int(as_digits) % IBAN_MODULUS == 1
