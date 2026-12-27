@@ -200,6 +200,8 @@ def main() -> None:
     parser.add_argument("--data-dir", type=Path, default=Path("data"))
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
+    if args.out.resolve() == args.data_dir.resolve():
+        parser.error("--out is the same folder as --data-dir and would overwrite the training data")
     names = load_records(args.data_dir, "wiktionary_names.jsonl", "python eval/download_names.py")
     records = {file: load_records(args.data_dir, *file) for file in (*SOURCES, *UNCHANGED)}
 
