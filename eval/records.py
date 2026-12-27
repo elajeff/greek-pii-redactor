@@ -1,7 +1,6 @@
-"""Names, reads and samples the JSONL data files the eval and train scripts share, splits
-WikiANN train into folds, and checks the tagger weights directories."""
+"""Names, reads and samples the JSONL data files the eval and train scripts share, and checks
+the tagger weights directories."""
 
-import hashlib
 import json
 import random
 from pathlib import Path
@@ -14,9 +13,6 @@ SAMPLE_SEED = 7
 # 128 leaves room for longer ones.
 MAX_LENGTH = 128
 MODEL_DIR_HELP = "weights directory from hf download elajeff/greek-pii-redactor-ner"
-FOLDS = 5  # a model trained on the other four fifths still sees 80% of the data
-FOLD_SEED = 0  # fixed, so a record lands in the same fold in every run
-HASH_BYTES = 8  # 64 bits of the hash, far more than the modulo needs
 
 # (file name, command that creates it)
 DOWNLOAD_NER = "python eval/download_ner.py"
@@ -58,14 +54,9 @@ def person_spans(record: dict) -> set[Span]:
     return {Span(*span) for span in record["spans"] if span[2] == "PERSON"}
 
 
-def fold_of(record: dict) -> int:
-    digest = hashlib.sha256(f"{FOLD_SEED}:{record['text']}".encode()).digest()
-    return int.from_bytes(digest[:HASH_BYTES]) % FOLDS
-
-
 def training_records(
     data_dir: Path, *, seed: int, without_elner: bool, without_synthetic: bool,
-    train_fraction: float, leave_out_fold: int | None,
+    train_fraction: float,
 ) -> list[dict]:
     records = load_records(data_dir, *WIKIANN_TRAIN)
     if not without_elner:
@@ -74,8 +65,6 @@ def training_records(
         records.extend(load_records(data_dir, *SYNTHETIC_TRAIN))
         records.extend(load_records(data_dir, *FORMS_TRAIN))
         records.extend(load_records(data_dir, *PASSAGES_TRAIN))
-    if leave_out_fold is not None:
-        records = [record for record in records if fold_of(record) != leave_out_fold]
     if train_fraction < 1.0:
         records = random.Random(seed).sample(records, round(train_fraction * len(records)))
     return records

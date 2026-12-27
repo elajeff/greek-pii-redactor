@@ -30,9 +30,7 @@ learning-rate schedule stay the same; xlm-roberta-large needs 4 to stay within 1
 
 --without-elner leaves out elNER, --without-synthetic the synthetic sentences, forms and passages.
 --train-fraction uses a seeded sample of the training records (for a learning curve) and --seed
-seeds Python's and torch's random generators. --leave-out-fold K (0 to 4, with --without-elner and
---without-synthetic) leaves one fifth of the WikiANN training records out, to score them with a
-model that never saw them. Each epoch's numbers go to epochs.json in --out.
+seeds Python's and torch's random generators. Each epoch's numbers go to epochs.json in --out.
 
 Setup: pip install -e ".[tagger]". A missing data file prints the command that creates it.
 Run (the weights directory must be outside the repo, nothing from it is committed):
@@ -72,7 +70,6 @@ from greek_pii_redactor.tagger import (
 sys.path.insert(0, str(Path(__file__).parent.parent / "eval"))
 from records import (
     ELNER_VALIDATION,
-    FOLDS,
     MAX_LENGTH,
     WIKIANN_VALIDATION,
     load_records,
@@ -282,17 +279,7 @@ def main() -> None:
         default=0.0,
         help="share of the training sentences in capitals without accents each epoch, in [0, 1]",
     )
-    parser.add_argument(
-        "--leave-out-fold",
-        type=int,
-        choices=range(FOLDS),
-        help="leave this fold of the WikiANN training records out of training",
-    )
     args = parser.parse_args()
-    if args.leave_out_fold is not None and not (args.without_elner and args.without_synthetic):
-        parser.error("--leave-out-fold needs --without-elner and --without-synthetic")
-    if args.leave_out_fold is not None and args.train_fraction < 1.0:
-        parser.error("--leave-out-fold cannot be combined with --train-fraction")
     if not 0 <= args.lowercase_share <= 1:
         parser.error(f"--lowercase-share {args.lowercase_share} is outside [0, 1]")
     if not 0 <= args.caps_share <= 1:
@@ -318,7 +305,6 @@ def main() -> None:
         without_elner=args.without_elner,
         without_synthetic=args.without_synthetic,
         train_fraction=args.train_fraction,
-        leave_out_fold=args.leave_out_fold,
     )
     print(f"{len(train_records)} training records")
     wikiann_validation = load_records(args.data_dir, *WIKIANN_VALIDATION)
@@ -484,7 +470,6 @@ def main() -> None:
             "train_fraction": args.train_fraction,
             "lowercase_share": args.lowercase_share,
             "caps_share": args.caps_share,
-            "leave_out_fold": args.leave_out_fold,
             "train_records": len(train_records),
             "best_epoch": best_epoch,
             "epochs": epoch_log,
