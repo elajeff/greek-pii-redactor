@@ -49,7 +49,6 @@ def fetch_pdf(version: str) -> bytes:
         if not pdf.startswith(b"%PDF"):
             raise SystemExit(f"Version {version}: the reply is not a PDF")
         return pdf
-    raise AssertionError("unreachable")
 
 
 def pdf_text(pdf_path: Path) -> str:

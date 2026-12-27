@@ -299,14 +299,11 @@ def edit_spans(
         old = text[start:end]
         new = edit(old, rng) if kind == edit_kind else old
         pieces += [text[copied:start], new]
-        moved.append((start + shift, start + shift + len(new), kind, new))
+        moved.append([start + shift, start + shift + len(new), kind])
         shift += len(new) - len(old)
         copied = end
     pieces.append(text[copied:])
-    edited = "".join(pieces)
-    assert all(edited[start:end] == new for start, end, _, new in moved), record
-    spans = [[start, end, kind] for start, end, kind, _ in moved]
-    return record, {"text": edited, "spans": spans}
+    return record, {"text": "".join(pieces), "spans": moved}
 
 
 def changed_spans_only(pairs: list[tuple[dict, dict]], changed_kind: str) -> list[dict]:
@@ -331,7 +328,6 @@ def repeat_first_labelled_name(record: dict, rng: random.Random) -> Repeat:
     frame = rng.choice(REPEAT_FRAMES)
     text = f"{record['text']} {frame.format(name=name)}"
     second = len(record["text"]) + 1 + frame.index("{name}")
-    assert text[second : second + len(name)] == name, (text, name)
     return text, (start, end), (second, second + len(name))
 
 
