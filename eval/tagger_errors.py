@@ -161,10 +161,12 @@ def run_probes(
 
 def print_wikiann_score(true_pos: int, false_pos: int, false_neg: int) -> float:
     f1 = f1_score(true_pos, false_pos, false_neg)
+    predicted = true_pos + false_pos
+    precision = f"{true_pos / predicted:.3f}" if predicted else "n/a"
     print(
         f"WikiANN test, {SAMPLE_SIZE} sentences sampled with seed {SAMPLE_SEED}: PERSON "
         f"TP {true_pos}, FP {false_pos}, FN {false_neg}, "
-        f"precision {true_pos / (true_pos + false_pos):.3f}, "
+        f"precision {precision}, "
         f"recall {true_pos / (true_pos + false_neg):.3f}, F1 {f1:.3f}"
     )
     return f1
