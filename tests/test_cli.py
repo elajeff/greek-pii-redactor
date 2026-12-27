@@ -53,6 +53,11 @@ def test_redact_then_restore_gives_the_file_back(tmp_path: Path) -> None:
             {"message.txt": TEXT, "mapping.json": b'["[EMAIL_1]", "a@b.gr"]'},
             "mapping.json",
         ),
+        (
+            ["redact", "message.txt", "--mapping", "missing/mapping.json"],
+            {"message.txt": TEXT},
+            "mapping.json",
+        ),
         *[
             (
                 ["restore", "reply.txt", "--mapping", "mapping.json"],
@@ -71,6 +76,7 @@ def test_redact_then_restore_gives_the_file_back(tmp_path: Path) -> None:
         "mapping exists",
         "mapping not json",
         "mapping is a list",
+        "no folder for the mapping",
         "forms are a string",
         "forms are strings",
         "no forms",
@@ -92,6 +98,34 @@ def test_bad_input_is_refused_with_a_message(
     assert "Traceback" not in stderr
     for name, content in files.items():
         assert (tmp_path / name).read_bytes() == content
+
+
+def test_damaged_names_files_are_refused_with_a_message(tmp_path: Path) -> None:
+    (tmp_path / "reply.txt").write_bytes(REPLY)
+    (tmp_path / "mapping.json").write_text("{}")
+    (tmp_path / "names").mkdir()
+    (tmp_path / "names" / "lexicon.jsonl").touch()
+    (tmp_path / "names" / "models.joblib").touch()
+
+    refused = run(
+        tmp_path, "restore", "reply.txt", "--mapping", "mapping.json", "--names-dir", "names"
+    )
+
+    assert refused.returncode != 0
+    assert "Cannot load names" in refused.stderr.decode()
+    assert "Traceback" not in refused.stderr.decode()
+
+
+@pytest.mark.skipif(find_spec("transformers") is None, reason="transformers isn't installed")
+def test_a_model_dir_without_weights_is_refused_with_a_message(tmp_path: Path) -> None:
+    (tmp_path / "message.txt").write_bytes(TEXT)
+    (tmp_path / "tagger").mkdir()
+
+    refused = run(tmp_path, "redact", "message.txt", "--model-dir", "tagger")
+
+    assert refused.returncode != 0
+    assert "Cannot load the tagger in tagger" in refused.stderr.decode()
+    assert "Traceback" not in refused.stderr.decode()
 
 
 @pytest.mark.skipif(find_spec("transformers") is not None, reason="transformers is installed")
