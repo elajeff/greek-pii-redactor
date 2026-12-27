@@ -245,8 +245,14 @@ def create_app(
     transport: httpx.AsyncBaseTransport | None = None,
     names: Names | None = None,
 ) -> FastAPI:
-    """`transport` is for tests and measurements: it lets the upstream be an ASGI app in process."""
-    upstream_endpoint = f"{upstream_url.rstrip('/')}/chat/completions"
+    """`transport` is for tests and measurements: it lets the upstream be an ASGI app in process.
+    Raises ValueError if upstream_url isn't an http or https address."""
+    try:
+        upstream_endpoint = httpx.URL(f"{upstream_url.rstrip('/')}/chat/completions")
+    except httpx.InvalidURL as error:
+        raise ValueError(f"upstream {upstream_url}: {error}") from error
+    if upstream_endpoint.scheme not in ("http", "https") or not upstream_endpoint.host:
+        raise ValueError(f"upstream {upstream_url}: not an http:// or https:// address")
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
