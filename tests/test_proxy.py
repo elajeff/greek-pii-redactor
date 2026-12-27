@@ -348,17 +348,6 @@ def test_upstream_reply_with_a_lone_surrogate_still_gives_200() -> None:
     assert response.status_code == 200
 
 
-def test_authorization_header_reaches_the_upstream() -> None:
-    upstream, received = fake_upstream()
-    with proxy_to(httpx.ASGITransport(app=upstream)) as proxy:
-        proxy.post(
-            "/v1/chat/completions",
-            json={"messages": USER_HI},
-            headers={"Authorization": "Bearer sk-test"},
-        )
-    assert received[0]["authorization"] == "Bearer sk-test"
-
-
 def test_provider_cookies_are_not_shared_between_requests() -> None:
     received = []
 

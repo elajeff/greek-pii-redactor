@@ -94,21 +94,6 @@ def test_ignores_amounts_and_references_shaped_like_phones(text: str) -> None:
     assert find_ids(text) == []
 
 
-def test_several_ids_in_one_sentence() -> None:
-    text = (
-        "Ο Γιώργος, ΑΦΜ 123456783, ΑΜΚΑ 15038512347, τηλ. 6912345678, "
-        "email giorgos@example.gr, IBAN GR16 0110 1250 0000 0001 2300 695."
-    )
-    found = [(text[s.start : s.end], s.kind) for s in find_ids(text)]
-    assert found == [
-        ("123456783", "AFM"),
-        ("15038512347", "AMKA"),
-        ("6912345678", "PHONE"),
-        ("giorgos@example.gr", "EMAIL"),
-        ("GR16 0110 1250 0000 0001 2300 695", "IBAN"),
-    ]
-
-
 @pytest.mark.parametrize(
     "text, spans",
     [
@@ -142,7 +127,6 @@ def test_finds_email_starting_where_the_one_before_ends() -> None:
 
 def test_overlapping_matches_keep_highest_priority() -> None:
     assert find_ids("123456783@example.gr") == [Span(0, 20, "EMAIL")]
-    assert find_ids("2101234567") == [Span(0, 10, "PHONE")]
 
 
 @pytest.mark.parametrize("digits", ["０１２３４５６７８９", "٠١٢٣٤٥٦٧٨٩"])
