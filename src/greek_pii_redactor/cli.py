@@ -122,7 +122,11 @@ def run_serve(args: argparse.Namespace) -> None:
             f"{error.msg}. Install the server dependencies: pip install greek-pii-redactor[serve]"
         ) from error
     names = load_names_dir(args.names_dir)
-    app = create_app(args.upstream, load_name_detector(args.model_dir), names=names)
+    detect_names = load_name_detector(args.model_dir)
+    try:
+        app = create_app(args.upstream, detect_names, names=names)
+    except ValueError as error:
+        raise SystemExit(str(error)) from error
     # The access log prints the request path and query string, which can hold personal data.
     uvicorn.run(app, host=args.host, port=args.port, access_log=False)
 

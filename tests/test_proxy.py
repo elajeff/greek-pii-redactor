@@ -391,3 +391,9 @@ def test_upstream_errors_keep_their_status(status: int) -> None:
         )
     assert response.status_code == status
     assert response.json() == {"error": {"message": "upstream failed"}}
+
+
+@pytest.mark.parametrize("address", ["localhost:11434/v1", "http://localhost:abc/v1", "http://"])
+def test_an_address_no_request_can_go_to_is_refused_at_the_start(address: str) -> None:
+    with pytest.raises(ValueError, match=re.escape(address)):
+        create_app(address)
